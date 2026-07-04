@@ -27,6 +27,11 @@ preview_id = "16801444a41940b49649e2553c5f4f87"
 binding = "WORKSPACE_R2"
 bucket_name = "workspace-files"
 
+# Workers AI — powers the receipt scanner (vision model). Free daily allowance;
+# no API key required. Available as env.AI in the worker.
+[ai]
+binding = "AI"
+
 [vars]
 ENVIRONMENT = "production"
 MAX_ROOM_SIZE = "10"

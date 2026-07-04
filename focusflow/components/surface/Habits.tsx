@@ -6,6 +6,8 @@ import {
   Check,
   Flame,
   Plus,
+  Minus,
+  CalendarDays,
   Brain,
   Dumbbell,
   BookOpen,
@@ -17,7 +19,11 @@ import {
 import {
   useHabitsStore,
   streakOf,
+  weeklyCount,
+  weeklyStreak,
+  type Habit,
   type HabitIcon,
+  type HabitCadence,
 } from "@/store/useHabitsStore";
 import { weekDays, fromISODate, todayISO } from "@/lib/date";
 import { cn } from "@/lib/cn";
@@ -36,27 +42,30 @@ export function Habits() {
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [icon, setIcon] = useState<HabitIcon>("sparkles");
+  const [cadence, setCadence] = useState<HabitCadence>("daily");
+  const [target, setTarget] = useState(3);
   const week = weekDays();
   const today = todayISO();
 
+  // Weekly habits count toward their own target; daily habits toward all 7 days.
+  const goalOf = (h: Habit) => ((h.cadence ?? "daily") === "weekly" ? h.target ?? 1 : 7);
   const completionRate =
     habits.length === 0
       ? 0
       : Math.round(
-          (habits.reduce(
-            (sum, h) => sum + week.filter((d) => h.history[d]).length,
-            0,
-          ) /
-            (habits.length * 7)) *
+          (habits.reduce((sum, h) => sum + Math.min(weeklyCount(h, week), goalOf(h)), 0) /
+            habits.reduce((sum, h) => sum + goalOf(h), 0)) *
             100,
         );
   const bestStreak = habits.length ? Math.max(...habits.map(streakOf)) : 0;
 
   const submit = () => {
     if (!name.trim()) return;
-    createHabit(name, icon);
+    createHabit(name, icon, cadence, target);
     setName("");
     setIcon("sparkles");
+    setCadence("daily");
+    setTarget(3);
     setAdding(false);
   };
 
@@ -92,7 +101,9 @@ export function Habits() {
         )}
         {habits.map((habit) => {
           const Icon = ICONS[habit.icon];
-          const streak = streakOf(habit);
+          const isWeekly = (habit.cadence ?? "daily") === "weekly";
+          const wkCount = weeklyCount(habit, week);
+          const metGoal = isWeekly && wkCount >= (habit.target ?? 1);
           return (
             <div key={habit.id} className="group flex items-center justify-between rounded-xl border border-border-ash bg-background-secondary p-4">
               <div className="flex items-center gap-3">
@@ -100,9 +111,31 @@ export function Habits() {
                   <Icon size={20} strokeWidth={1.75} />
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-text-parchment">{habit.name}</p>
+                  <div className="flex items-center gap-2">
+                    <p className="text-sm font-medium text-text-parchment">{habit.name}</p>
+                    {isWeekly && (
+                      <span
+                        className={cn(
+                          "rounded-full px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider",
+                          metGoal
+                            ? "bg-accent-sage/15 text-accent-sage"
+                            : "bg-accent-ochre/15 text-accent-ochre",
+                        )}
+                      >
+                        {wkCount}/{habit.target}·wk
+                      </span>
+                    )}
+                  </div>
                   <p className="flex items-center gap-1 font-mono text-[11px] text-accent-sage">
-                    <Flame size={11} /> {streak} day streak
+                    {isWeekly ? (
+                      <>
+                        <CalendarDays size={11} /> {weeklyStreak(habit)} week streak
+                      </>
+                    ) : (
+                      <>
+                        <Flame size={11} /> {streakOf(habit)} day streak
+                      </>
+                    )}
                   </p>
                 </div>
               </div>
@@ -183,6 +216,54 @@ export function Habits() {
                 );
               })}
             </div>
+
+            {/* Cadence: daily (every day) vs weekly (a target number of days). */}
+            <p className="mt-5 mb-2 font-mono text-[11px] uppercase tracking-wider text-text-bone">
+              Frequency
+            </p>
+            <div className="flex gap-2">
+              {(["daily", "weekly"] as HabitCadence[]).map((c) => (
+                <button
+                  key={c}
+                  onClick={() => setCadence(c)}
+                  className={cn(
+                    "flex flex-1 items-center justify-center gap-1.5 rounded-DEFAULT border py-2 text-sm capitalize transition-colors",
+                    cadence === c
+                      ? "border-accent-primary bg-accent-soft text-accent-primary"
+                      : "border-border-ash text-text-bone hover:text-text-parchment",
+                  )}
+                >
+                  {c === "weekly" ? <CalendarDays size={15} /> : <Flame size={15} />}
+                  {c}
+                </button>
+              ))}
+            </div>
+
+            {cadence === "weekly" && (
+              <div className="mt-3 flex items-center justify-between rounded-DEFAULT border border-border-ash bg-background-tertiary px-3 py-2">
+                <span className="text-sm text-text-bone">Days per week</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    onClick={() => setTarget((t) => Math.max(1, t - 1))}
+                    aria-label="Fewer days"
+                    className="grid h-7 w-7 place-items-center rounded-full text-text-bone transition-colors hover:text-accent-primary"
+                  >
+                    <Minus size={15} strokeWidth={2} />
+                  </button>
+                  <span className="w-5 text-center font-mono text-sm text-text-parchment">
+                    {target}
+                  </span>
+                  <button
+                    onClick={() => setTarget((t) => Math.min(7, t + 1))}
+                    aria-label="More days"
+                    className="grid h-7 w-7 place-items-center rounded-full text-text-bone transition-colors hover:text-accent-primary"
+                  >
+                    <Plus size={15} strokeWidth={2} />
+                  </button>
+                </div>
+              </div>
+            )}
+
             <button
               onClick={submit}
               disabled={!name.trim()}

@@ -7,6 +7,7 @@ export type SurfaceScreen =
   | "calendar"
   | "focus"
   | "habits"
+  | "expenses"
   | "settings"
   | "support";
 

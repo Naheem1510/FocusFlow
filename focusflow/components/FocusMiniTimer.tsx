@@ -13,15 +13,15 @@ const RING = 2 * Math.PI * 13; // small ring, r=13
  * screen itself (the full timer is there) and inside the Vault (camouflage).
  */
 export function FocusMiniTimer() {
-  const { mode, remaining, running, toggle, reset } = useTimerStore();
+  const { mode, remaining, running, durations, toggle, reset } = useTimerStore();
   const activeScreen = useAppStore((s) => s.activeScreen);
   const isVaultActive = useAppStore((s) => s.isVaultActive);
   const setScreen = useAppStore((s) => s.setScreen);
 
-  const active = isTimerActive({ mode, remaining, running });
+  const active = isTimerActive({ mode, remaining, running, durations });
   const show = active && activeScreen !== "focus" && !isVaultActive;
 
-  const total = TIMER_MODES[mode].minutes * 60;
+  const total = durations[mode] * 60;
   const progress = 1 - remaining / total;
   const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
   const ss = String(remaining % 60).padStart(2, "0");

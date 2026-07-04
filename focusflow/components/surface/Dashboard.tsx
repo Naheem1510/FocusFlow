@@ -6,7 +6,7 @@ import { GlobalSearch } from "@/components/layout/GlobalSearch";
 import { useAppStore } from "@/store/useAppStore";
 import { useTasksStore, type Priority } from "@/store/useTasksStore";
 import { useNotesStore } from "@/store/useNotesStore";
-import { useHabitsStore, streakOf } from "@/store/useHabitsStore";
+import { useHabitsStore, streakOf, weeklyCount } from "@/store/useHabitsStore";
 import { useCalendarStore } from "@/store/useCalendarStore";
 import { useFocusStore, weeklyMinutes, minutesToday } from "@/store/useFocusStore";
 import { useSettingsStore } from "@/store/useSettingsStore";
@@ -163,6 +163,7 @@ export function Dashboard() {
             <MiniCalendar />
             <HabitStreak />
           </div>
+          <WeeklyGoals />
           <FocusHours />
         </div>
       </motion.div>
@@ -256,6 +257,54 @@ function HabitStreak() {
           <p className="font-mono text-xs text-text-stone">No habits yet.</p>
         )}
       </button>
+    </Card>
+  );
+}
+
+function WeeklyGoals() {
+  const setScreen = useAppStore((s) => s.setScreen);
+  const habits = useHabitsStore((s) => s.habits);
+  const week = weekDays();
+  const weekly = habits.filter((h) => (h.cadence ?? "daily") === "weekly");
+  if (weekly.length === 0) return null;
+
+  return (
+    <Card>
+      <div className="mb-4 flex items-center justify-between">
+        <h2 className="font-display text-xl font-medium text-text-parchment">Weekly Goals</h2>
+        <button
+          onClick={() => setScreen("habits")}
+          className="flex items-center gap-1 font-mono text-[11px] text-text-bone hover:text-accent-primary"
+        >
+          Habits <ChevronRight size={13} />
+        </button>
+      </div>
+      <div className="space-y-4">
+        {weekly.map((h) => {
+          const count = weeklyCount(h, week);
+          const target = h.target ?? 1;
+          const met = count >= target;
+          const pct = Math.min(100, Math.round((count / target) * 100));
+          return (
+            <div key={h.id}>
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-sm text-text-parchment">{h.name}</span>
+                <span className={cn("font-mono text-[11px]", met ? "text-accent-sage" : "text-text-bone")}>
+                  {met ? "Goal met" : `${count}/${target} days`}
+                </span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-background-tertiary">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${pct}%` }}
+                  transition={{ duration: 0.5, ease: "easeOut" }}
+                  className={cn("h-full rounded-full", met ? "bg-accent-sage" : "bg-accent-primary")}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </Card>
   );
 }

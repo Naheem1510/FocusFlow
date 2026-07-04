@@ -17,9 +17,10 @@ import { useHabitsStore } from "@/store/useHabitsStore";
 import { useFocusStore } from "@/store/useFocusStore";
 import { useSettingsStore } from "@/store/useSettingsStore";
 import { useContactsStore } from "@/store/useContactsStore";
+import { useExpensesStore } from "@/store/useExpensesStore";
 
 export interface Snapshot {
-  v: 1 | 2;
+  v: 1 | 2 | 3;
   notes: { notes: unknown[]; folders: string[]; activeId: string | null };
   tasks: { tasks: unknown[] };
   calendar: { events: unknown[] };
@@ -35,6 +36,8 @@ export interface Snapshot {
   };
   /** Saved Vault contacts (added in v2). */
   contacts?: { contacts: unknown[] };
+  /** Scanned expenses (added in v3). */
+  expenses?: { expenses: unknown[] };
 }
 
 export function collectSnapshot(): Snapshot {
@@ -45,8 +48,9 @@ export function collectSnapshot(): Snapshot {
   const f = useFocusStore.getState();
   const s = useSettingsStore.getState();
   const ct = useContactsStore.getState();
+  const ex = useExpensesStore.getState();
   return {
-    v: 2,
+    v: 3,
     notes: { notes: n.notes, folders: n.folders, activeId: n.activeId },
     tasks: { tasks: t.tasks },
     calendar: { events: c.events },
@@ -61,12 +65,13 @@ export function collectSnapshot(): Snapshot {
       offlineNoticeAck: s.offlineNoticeAck,
     },
     contacts: { contacts: ct.contacts },
+    expenses: { expenses: ex.expenses },
   };
 }
 
 /** Replaces local data with a decrypted snapshot (remote-wins on unlock). */
 export function applySnapshot(snap: Snapshot) {
-  if (!snap || (snap.v !== 1 && snap.v !== 2)) return;
+  if (!snap || (snap.v !== 1 && snap.v !== 2 && snap.v !== 3)) return;
   // setState merges shallowly, so actions on each store are preserved.
   useNotesStore.setState({
     notes: snap.notes.notes as never,
@@ -94,6 +99,10 @@ export function applySnapshot(snap: Snapshot) {
   if (snap.contacts) {
     useContactsStore.setState({ contacts: snap.contacts.contacts as never });
   }
+
+  if (snap.expenses) {
+    useExpensesStore.setState({ expenses: snap.expenses.expenses as never });
+  }
 }
 
 /** Subscribes to every domain store; calls `cb` (debounced by the caller) on change. */
@@ -106,6 +115,7 @@ export function subscribeAll(cb: () => void): () => void {
     useFocusStore.subscribe(cb),
     useSettingsStore.subscribe(cb),
     useContactsStore.subscribe(cb),
+    useExpensesStore.subscribe(cb),
   ];
   return () => unsubs.forEach((u) => u());
 }

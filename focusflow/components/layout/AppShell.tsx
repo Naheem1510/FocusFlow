@@ -11,6 +11,7 @@ import { Tasks } from "@/components/surface/Tasks";
 import { CalendarView } from "@/components/surface/CalendarView";
 import { Focus } from "@/components/surface/Focus";
 import { Habits } from "@/components/surface/Habits";
+import { Expenses } from "@/components/surface/Expenses";
 import { Settings } from "@/components/surface/Settings";
 import { Support } from "@/components/surface/Support";
 import { Vault } from "@/components/vault/Vault";
@@ -25,6 +26,7 @@ import { useAccentTheme } from "@/hooks/useAccentTheme";
 import { useVaultFavicon } from "@/hooks/useVaultFavicon";
 import { useVaultBackgroundConnection } from "@/hooks/useVaultBackgroundConnection";
 import { useHydrated } from "@/hooks/useHydrated";
+import { useNativeShell } from "@/hooks/useNativeShell";
 
 function SurfaceRouter() {
   const screen = useAppStore((s) => s.activeScreen);
@@ -41,6 +43,8 @@ function SurfaceRouter() {
       return <Focus />;
     case "habits":
       return <Habits />;
+    case "expenses":
+      return <Expenses />;
     case "settings":
       return <Settings />;
     case "support":
@@ -74,6 +78,7 @@ export function AppShell() {
   useAccentTheme();
   useVaultFavicon();
   useVaultBackgroundConnection();
+  useNativeShell();
 
   // Global Pomodoro ticker — drives the timer app-wide (not tied to the Focus
   // screen), so it keeps counting and the mini-widget stays live everywhere.

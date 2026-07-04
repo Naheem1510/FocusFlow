@@ -8,6 +8,7 @@ import {
   Calendar,
   Timer,
   Activity,
+  Receipt,
   Settings,
   LifeBuoy,
   Plus,
@@ -27,6 +28,7 @@ const NAV: { id: SurfaceScreen; label: string; icon: typeof LayoutDashboard }[] 
   { id: "calendar", label: "Calendar", icon: Calendar },
   { id: "focus", label: "Focus", icon: Timer },
   { id: "habits", label: "Habits", icon: Activity },
+  { id: "expenses", label: "Expenses", icon: Receipt },
 ];
 
 const FOOTER_NAV: { id: SurfaceScreen; label: string; icon: typeof Settings }[] = [
@@ -54,6 +56,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
     { label: "New Task", icon: CheckSquare, run: () => { createTask({ title: "New task", column: "todo" }); go("tasks"); } },
     { label: "New Event", icon: Calendar, run: () => go("calendar") },
     { label: "New Habit", icon: Activity, run: () => go("habits") },
+    { label: "Scan Receipt", icon: Receipt, run: () => go("expenses") },
   ];
 
   return (

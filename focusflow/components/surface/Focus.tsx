@@ -1,8 +1,13 @@
 "use client";
 
-import { Play, Pause, RotateCcw, Coffee, Brain } from "lucide-react";
+import { Play, Pause, RotateCcw, Coffee, Brain, Minus, Plus } from "lucide-react";
 import { useFocusStore, sessionsToday } from "@/store/useFocusStore";
-import { useTimerStore, TIMER_MODES, type TimerMode } from "@/store/useTimerStore";
+import {
+  useTimerStore,
+  TIMER_MODES,
+  DURATION_PRESETS,
+  type TimerMode,
+} from "@/store/useTimerStore";
 import { cn } from "@/lib/cn";
 
 const ICONS: Record<TimerMode, typeof Brain> = { focus: Brain, short: Coffee, long: Coffee };
@@ -10,9 +15,11 @@ const RING = 2 * Math.PI * 130; // circumference for r=130
 
 export function Focus() {
   const completed = sessionsToday(useFocusStore((s) => s.sessions));
-  const { mode, remaining, running, toggle, reset, setMode } = useTimerStore();
+  const { mode, remaining, running, durations, toggle, reset, setMode, setDuration } =
+    useTimerStore();
 
-  const total = TIMER_MODES[mode].minutes * 60;
+  const minutes = durations[mode];
+  const total = minutes * 60;
   const progress = 1 - remaining / total;
   const mm = String(Math.floor(remaining / 60)).padStart(2, "0");
   const ss = String(remaining % 60).padStart(2, "0");
@@ -27,7 +34,7 @@ export function Focus() {
       </div>
 
       {/* Mode switch */}
-      <div className="mb-10 inline-flex rounded-full border border-border-ash bg-background-secondary p-1">
+      <div className="mb-6 inline-flex rounded-full border border-border-ash bg-background-secondary p-1">
         {(Object.keys(TIMER_MODES) as TimerMode[]).map((m) => {
           const Icon = ICONS[m];
           return (
@@ -44,6 +51,54 @@ export function Focus() {
             </button>
           );
         })}
+      </div>
+
+      {/* Duration picker — pick a preset or fine-tune the countdown length.
+          Locked while a session is running. */}
+      <div
+        className={cn(
+          "mb-10 flex flex-col items-center gap-3 transition-opacity",
+          running && "pointer-events-none opacity-40",
+        )}
+      >
+        <div className="flex flex-wrap justify-center gap-2">
+          {DURATION_PRESETS[mode].map((p) => (
+            <button
+              key={p}
+              onClick={() => setDuration(mode, p)}
+              disabled={running}
+              className={cn(
+                "rounded-full px-3 py-1 font-mono text-xs transition-colors",
+                minutes === p
+                  ? "bg-accent-primary text-text-parchment"
+                  : "bg-background-secondary text-text-bone hover:text-text-parchment",
+              )}
+            >
+              {p}m
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-3 rounded-full border border-border-ash bg-background-secondary px-2 py-1">
+          <button
+            onClick={() => setDuration(mode, minutes - 5)}
+            disabled={running}
+            aria-label="Decrease duration"
+            className="grid h-7 w-7 place-items-center rounded-full text-text-bone transition-colors hover:text-accent-primary disabled:opacity-40"
+          >
+            <Minus size={15} strokeWidth={2} />
+          </button>
+          <span className="w-16 text-center font-mono text-xs text-text-parchment">
+            {minutes} min
+          </span>
+          <button
+            onClick={() => setDuration(mode, minutes + 5)}
+            disabled={running}
+            aria-label="Increase duration"
+            className="grid h-7 w-7 place-items-center rounded-full text-text-bone transition-colors hover:text-accent-primary disabled:opacity-40"
+          >
+            <Plus size={15} strokeWidth={2} />
+          </button>
+        </div>
       </div>
 
       {/* Timer ring */}

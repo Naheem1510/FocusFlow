@@ -17,6 +17,7 @@ import {
   handleSyncUpdate,
 } from './sync.js';
 import { handlePreKeyPublish, handlePreKeyFetch } from './prekeys.js';
+import { handleReceiptScan } from './receipts.js';
 import {
   jsonResponse,
   errorResponse,
@@ -126,6 +127,12 @@ export default {
 
       if (pathname === '/api/push/send' && request.method === 'POST') {
         return handlePushSend(request, env);
+      }
+
+      if (pathname === '/api/receipts/scan' && request.method === 'POST') {
+        const rl = await checkRateLimit(env.WORKSPACE_KV, ip, 'general');
+        if (!rl.allowed) return errorResponse('Rate limit exceeded', 429);
+        return handleReceiptScan(request, env, ip);
       }
 
       if (pathname === '/api/upload' && request.method === 'POST') {
