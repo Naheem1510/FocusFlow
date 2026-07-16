@@ -59,8 +59,10 @@ export function AppShell() {
 
   const hydrated = useHydrated();
   const timerRunning = useTimerStore((s) => s.running);
-  // Account-first: the app stays gated behind sign-in until an account is unlocked.
+  // Account-first: the app stays gated behind sign-in until an account is
+  // unlocked — unless the user chose to continue without one (local-only).
   const signedIn = useAccountStore((s) => s.status === "unlocked" || s.status === "syncing");
+  const guest = useAccountStore((s) => s.guest);
   const restoring = useAccountStore((s) => s.restoring);
 
   // After hydration, try to auto-restore a "remembered" session on this device.
@@ -109,8 +111,10 @@ export function AppShell() {
     );
   }
 
-  // Require an unlocked account before anything else renders.
-  if (!signedIn) {
+  // Require an unlocked account before anything else renders — unless the user
+  // opted to continue without signing in (data stays local until they enable
+  // sync from Settings).
+  if (!signedIn && !guest) {
     return <AuthScreen />;
   }
 

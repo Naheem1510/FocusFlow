@@ -58,7 +58,15 @@ interface AccountState {
   rememberMe: boolean;
   /** True while attempting to auto-restore a remembered session on load. */
   restoring: boolean;
+  /**
+   * Persisted: the user chose to skip the sign-in gate and use the app locally.
+   * Data then lives only in this browser (no encrypted cloud sync) until they
+   * enable sync from Settings. Cleared on sign-out, which returns them to the gate.
+   */
+  guest: boolean;
 
+  /** Skip the sign-in gate and use the app locally on this device. */
+  continueAsGuest: () => void;
   setup: (accountId: string, passphrase: string) => Promise<boolean>;
   unlock: (accountId: string, passphrase: string) => Promise<boolean>;
   recover: (accountId: string, recoveryKey: string, newPassphrase: string) => Promise<boolean>;
@@ -137,6 +145,9 @@ export const useAccountStore = create<AccountState>()(
         recoveryKey: null,
         rememberMe: true,
         restoring: true,
+        guest: false,
+
+        continueAsGuest: () => set({ guest: true, error: null }),
 
         setup: async (accountId, passphrase) => {
           const id = accountId.trim().toLowerCase();
@@ -408,14 +419,23 @@ export const useAccountStore = create<AccountState>()(
           stopEngine();
           reset();
           void clearRememberedSession();
-          set({ status: "off", error: null, recoveryKey: null });
+          // Clearing `guest` too sends the user back to the sign-in gate rather
+          // than silently dropping them into a local-only session.
+          set({ status: "off", error: null, recoveryKey: null, guest: false });
         },
 
         forgetAccount: () => {
           stopEngine();
           reset();
           void clearRememberedSession();
-          set({ accountId: null, status: "off", lastSyncedAt: null, error: null, recoveryKey: null });
+          set({
+            accountId: null,
+            status: "off",
+            lastSyncedAt: null,
+            error: null,
+            recoveryKey: null,
+            guest: false,
+          });
         },
 
         syncNow: async () => {
@@ -432,6 +452,8 @@ export const useAccountStore = create<AccountState>()(
         accountId: s.accountId,
         lastSyncedAt: s.lastSyncedAt,
         rememberMe: s.rememberMe,
+        // Remember the "skip sign-in" choice so the gate doesn't reappear on reload.
+        guest: s.guest,
       }),
     },
   ),

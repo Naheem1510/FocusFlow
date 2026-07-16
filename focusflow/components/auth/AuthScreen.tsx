@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, ShieldCheck, Lock } from "lucide-react";
+import { Loader2, ShieldCheck, Lock, ArrowRight } from "lucide-react";
 import { useAccountStore } from "@/store/useAccountStore";
 import { cn } from "@/lib/cn";
 
@@ -15,7 +15,7 @@ import { cn } from "@/lib/cn";
 type Mode = "signin" | "signup" | "recover";
 
 export function AuthScreen() {
-  const { accountId, busy, error, rememberMe, setRememberMe, setup, unlock, recover, forgetAccount, clearError } =
+  const { accountId, busy, error, rememberMe, setRememberMe, setup, unlock, recover, forgetAccount, clearError, continueAsGuest } =
     useAccountStore();
 
   // Returning on a known device → default to sign-in with the email prefilled.
@@ -191,6 +191,20 @@ export function AuthScreen() {
                 Back to sign in
               </button>
             )}
+          </div>
+
+          {/* Skip the gate — use the app locally, no account required. */}
+          <div className="mt-5 border-t border-border-ash pt-4">
+            <button
+              onClick={continueAsGuest}
+              className="flex w-full items-center justify-center gap-2 rounded-DEFAULT border border-border-ash px-5 py-2.5 text-sm font-medium text-text-bone transition-colors hover:border-accent-primary hover:text-accent-primary active:scale-[0.98]"
+            >
+              Continue without signing in <ArrowRight size={15} />
+            </button>
+            <p className="mt-2 text-center font-mono text-[10px] leading-relaxed text-text-stone">
+              Everything stays on this device — no cloud sync or access from your
+              other devices. You can turn on sync any time from Settings.
+            </p>
           </div>
         </div>
 
