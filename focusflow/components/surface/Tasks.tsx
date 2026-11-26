@@ -10,6 +10,7 @@ import {
   type Priority,
 } from "@/store/useTasksStore";
 import { cn } from "@/lib/cn";
+import { useToastStore } from "@/store/useToastStore";
 
 const COLUMNS: { id: ColId; label: string; accent: string; dot: string }[] = [
   { id: "todo", label: "To Do", accent: "text-accent-ochre", dot: "bg-accent-ochre" },
@@ -26,7 +27,8 @@ const PRIORITY: Record<Priority, { label: string; cls: string }> = {
 type Editing = { task?: Task; column: ColId } | null;
 
 export function Tasks() {
-  const { tasks, moveTask, deleteTask } = useTasksStore();
+  const { tasks, moveTask, deleteTask, restoreTask } = useTasksStore();
+  const showUndo = useToastStore((s) => s.showUndo);
   const [dragging, setDragging] = useState<{ id: string; from: ColId } | null>(null);
   const [editing, setEditing] = useState<Editing>(null);
 
@@ -39,14 +41,18 @@ export function Tasks() {
     <div className="flex h-full flex-col px-4 py-6 md:px-12 md:py-10">
       <div className="mb-6 flex items-end justify-between">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-text-parchment md:text-4xl">
-            Task Board
+          <h1 className="font-display text-[34px] font-semibold leading-tight tracking-[-0.02em] text-text-parchment md:text-[40px]">
+            Tasks
           </h1>
-          <p className="mt-1 text-text-bone">Drag cards between columns to update status.</p>
+          <p className="mt-1 text-[15px] text-text-bone">
+            {tasks.filter((t) => t.column !== "done").length} open
+            <span className="mx-2 text-text-stone">·</span>
+            {tasks.filter((t) => t.column === "done").length} done
+          </p>
         </div>
         <button
           onClick={() => setEditing({ column: "todo" })}
-          className="flex flex-shrink-0 items-center gap-2 rounded-DEFAULT bg-accent-primary px-3 py-2 text-sm font-medium text-text-parchment transition-colors hover:bg-accent-hover active:scale-[0.97] md:px-4 md:py-2.5"
+          className="flex flex-shrink-0 items-center gap-2 rounded-full bg-accent-primary px-3 py-2 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover md:px-4 md:py-2.5"
         >
           <Plus size={18} strokeWidth={1.75} /> <span className="hidden sm:inline">New Task</span>
         </button>
@@ -61,7 +67,7 @@ export function Tasks() {
               onDragOver={(e) => e.preventDefault()}
               onDrop={() => drop(col.id)}
               className={cn(
-                "flex flex-col rounded-xl border bg-background-secondary/40 p-3 transition-colors",
+                "flex flex-col sheet p-3 transition-colors",
                 dragging && dragging.from !== col.id ? "border-accent-primary/50" : "border-border-ash",
               )}
             >
@@ -69,7 +75,7 @@ export function Tasks() {
                 <div className="flex items-center gap-2">
                   <span className={cn("h-2 w-2 rounded-full", col.dot)} />
                   <h2 className={cn("text-sm font-semibold", col.accent)}>{col.label}</h2>
-                  <span className="rounded-full bg-background-tertiary px-2 py-0.5 font-mono text-[10px] text-text-bone">
+                  <span className="text-xs tabular-nums text-text-stone">
                     {colTasks.length}
                   </span>
                 </div>
@@ -93,7 +99,7 @@ export function Tasks() {
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     className={cn(
-                      "group cursor-grab rounded-xl border border-border-ash bg-background-secondary p-4 transition-all hover:border-accent-primary/40 hover:shadow-xl active:cursor-grabbing",
+                      "group cursor-grab rounded-2xl border border-border-ash bg-background-secondary p-4 shadow-sm transition-[border-color,box-shadow] hover:border-accent-primary/40 active:cursor-grabbing",
                       dragging?.id === task.id && "opacity-50",
                     )}
                   >
@@ -105,6 +111,7 @@ export function Tasks() {
                         onClick={(e) => {
                           e.stopPropagation();
                           deleteTask(task.id);
+                          showUndo(`Deleted "${task.title}"`, () => restoreTask(task));
                         }}
                         className="text-text-stone opacity-0 transition-opacity hover:text-accent-terracotta group-hover:opacity-100"
                       >
@@ -113,7 +120,7 @@ export function Tasks() {
                     </div>
                     <p className="text-sm font-medium leading-snug text-text-parchment">{task.title}</p>
                     {task.project && (
-                      <p className="mt-1 font-mono text-[10px] uppercase tracking-wider text-text-stone">
+                      <p className="mt-1 text-[11px] text-text-stone">
                         {task.project}
                       </p>
                     )}
@@ -123,12 +130,12 @@ export function Tasks() {
                         <div className="h-1.5 w-full overflow-hidden rounded-full bg-background-tertiary">
                           <div className="h-full rounded-full bg-accent-primary" style={{ width: `${task.progress}%` }} />
                         </div>
-                        <span className="mt-1 block font-mono text-[10px] text-text-bone">{task.progress}%</span>
+                        <span className="mt-1 block tabular-nums text-[10px] text-text-bone">{task.progress}%</span>
                       </div>
                     )}
 
                     {task.due && (
-                      <div className="mt-3 flex items-center gap-1 border-t border-border-ash pt-3 font-mono text-[10px] text-text-bone">
+                      <div className="mt-3 flex items-center gap-1 border-t border-border-ash pt-3 text-[11px] text-text-bone">
                         <Calendar size={12} /> {task.due}
                       </div>
                     )}
@@ -138,7 +145,7 @@ export function Tasks() {
                 {colTasks.length === 0 && (
                   <button
                     onClick={() => setEditing({ column: col.id })}
-                    className="w-full rounded-xl border border-dashed border-border-ash py-6 font-mono text-[11px] text-text-stone transition-colors hover:border-accent-primary hover:text-accent-primary"
+                    className="w-full rounded-xl border border-dashed border-border-ash py-6 text-xs text-text-stone transition-colors hover:border-accent-primary hover:text-accent-primary"
                   >
                     + Add a task
                   </button>
@@ -171,12 +178,12 @@ function TaskEditor({ editing, onClose }: { editing: NonNullable<Editing>; onClo
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center scrim fade-in p-4" onClick={onClose}>
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-border-ash bg-background-secondary p-6"
+        className="w-full max-w-md glass pop-in rounded-[28px] p-6"
       >
         <div className="mb-5 flex items-center justify-between">
           <h2 className="font-display text-xl font-semibold text-text-parchment">
@@ -195,7 +202,7 @@ function TaskEditor({ editing, onClose }: { editing: NonNullable<Editing>; onClo
               onChange={(e) => setTitle(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && save()}
               placeholder="What needs doing?"
-              className="w-full rounded-DEFAULT border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
+              className="w-full rounded border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
             />
           </Field>
 
@@ -205,7 +212,7 @@ function TaskEditor({ editing, onClose }: { editing: NonNullable<Editing>; onClo
                 value={project}
                 onChange={(e) => setProject(e.target.value)}
                 placeholder="Inbox"
-                className="w-full rounded-DEFAULT border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
+                className="w-full rounded border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
               />
             </Field>
             <Field label="Due">
@@ -213,7 +220,7 @@ function TaskEditor({ editing, onClose }: { editing: NonNullable<Editing>; onClo
                 value={due}
                 onChange={(e) => setDue(e.target.value)}
                 placeholder="e.g. Fri, Oct 8"
-                className="w-full rounded-DEFAULT border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
+                className="w-full rounded border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
               />
             </Field>
           </div>
@@ -225,7 +232,7 @@ function TaskEditor({ editing, onClose }: { editing: NonNullable<Editing>; onClo
                   key={p}
                   onClick={() => setPriority(p)}
                   className={cn(
-                    "flex-1 rounded-DEFAULT border px-3 py-2 text-xs font-medium capitalize transition-colors",
+                    "flex-1 rounded border px-3 py-2 text-xs font-medium capitalize transition-colors",
                     priority === p ? PRIORITY[p].cls : "border-border-ash text-text-bone hover:text-text-parchment",
                   )}
                 >
@@ -235,7 +242,7 @@ function TaskEditor({ editing, onClose }: { editing: NonNullable<Editing>; onClo
             </div>
           </Field>
 
-          <Field label={`Progress — ${progress}%`}>
+          <Field label={`Progress: ${progress}%`}>
             <input
               type="range"
               min={0}
@@ -249,13 +256,13 @@ function TaskEditor({ editing, onClose }: { editing: NonNullable<Editing>; onClo
         </div>
 
         <div className="mt-6 flex justify-end gap-3">
-          <button onClick={onClose} className="rounded-DEFAULT px-4 py-2 text-sm text-text-bone hover:text-text-parchment">
+          <button onClick={onClose} className="rounded px-4 py-2 text-sm text-text-bone hover:text-text-parchment">
             Cancel
           </button>
           <button
             onClick={save}
             disabled={!title.trim()}
-            className="rounded-DEFAULT bg-accent-primary px-5 py-2 text-sm font-medium text-text-parchment transition-colors hover:bg-accent-hover active:scale-[0.97] disabled:opacity-50"
+            className="rounded-full bg-accent-primary px-5 py-2 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
             {existing ? "Save" : "Create task"}
           </button>
@@ -268,7 +275,7 @@ function TaskEditor({ editing, onClose }: { editing: NonNullable<Editing>; onClo
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-text-stone">
+      <label className="mb-1 block text-[11px] text-text-stone">
         {label}
       </label>
       {children}

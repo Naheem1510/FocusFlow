@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAccountStore } from "@/store/useAccountStore";
 import { cn } from "@/lib/cn";
+import { confirmDialog } from "@/store/useConfirmStore";
 
 function timeAgo(ts: number | null) {
   if (!ts) return "never";
@@ -53,20 +54,20 @@ export function SyncSettings() {
   };
 
   return (
-    <section className="mt-8 rounded-xl border border-border-ash bg-background-secondary p-6">
+    <section className="mt-8 sheet p-6">
       <div className="mb-2 flex items-center gap-2">
-        <h2 className="font-display text-lg font-medium text-text-parchment">Encrypted cloud sync</h2>
+        <h2 className="font-display text-lg font-semibold tracking-tight text-text-parchment">Encrypted cloud sync</h2>
         {unlocked ? (
-          <span className="flex items-center gap-1 rounded-full bg-accent-sage/15 px-2 py-0.5 font-mono text-[10px] text-accent-sage">
+          <span className="flex items-center gap-1 rounded-full bg-accent-sage/15 px-2 py-0.5 text-[11px] text-accent-sage">
             {status === "syncing" ? <Loader2 size={11} className="animate-spin" /> : <Cloud size={11} />}
             {status === "syncing" ? "syncing" : "synced"}
           </span>
         ) : hasAccount ? (
-          <span className="flex items-center gap-1 rounded-full bg-accent-ochre/15 px-2 py-0.5 font-mono text-[10px] text-accent-ochre">
+          <span className="flex items-center gap-1 rounded-full bg-accent-ochre/15 px-2 py-0.5 text-[11px] text-accent-ochre">
             <Lock size={11} /> locked
           </span>
         ) : (
-          <span className="flex items-center gap-1 rounded-full bg-background-tertiary px-2 py-0.5 font-mono text-[10px] text-text-bone">
+          <span className="flex items-center gap-1 rounded-full bg-background-tertiary px-2 py-0.5 text-[11px] text-text-bone">
             <CloudOff size={11} /> off
           </span>
         )}
@@ -77,22 +78,22 @@ export function SyncSettings() {
         This is your account. Your notes, tasks, calendar, habits, focus history,
         settings and saved Vault contacts are encrypted in this browser (AES-GCM)
         with a key derived from your passphrase, then stored as ciphertext on the
-        server — it can never read your data. Sign in with the same email +
+        server, which can never read your data. Sign in with the same email +
         passphrase on any device to get everything back. (Vault message history
         stays on-device only, by design.)
       </p>
 
       {error && (
-        <p className="mb-4 rounded-DEFAULT border border-accent-terracotta/30 bg-accent-terracotta/10 px-3 py-2 text-xs text-accent-terracotta">
+        <p className="mb-4 rounded border border-accent-terracotta/30 bg-accent-terracotta/10 px-3 py-2 text-xs text-accent-terracotta">
           {error}
         </p>
       )}
 
       {mode === "active" && (
         <div className="space-y-4">
-          <div className="rounded-DEFAULT border border-border-ash bg-background-tertiary p-3">
+          <div className="rounded border border-border-ash bg-background-tertiary p-3">
             <p className="text-sm text-text-parchment">{accountId}</p>
-            <p className="font-mono text-[11px] text-text-bone">Last synced {timeAgo(lastSyncedAt)}</p>
+            <p className="text-xs text-text-bone">Last synced {timeAgo(lastSyncedAt)}</p>
           </div>
 
           <label className="flex cursor-pointer items-center justify-between gap-4">
@@ -106,36 +107,40 @@ export function SyncSettings() {
               type="checkbox"
               checked={rememberMe}
               onChange={(e) => setRememberMe(e.target.checked)}
-              className="h-4 w-4 flex-shrink-0 accent-[color:var(--accent-primary)]"
+              className="h-4 w-4 flex-shrink-0 accent-[color:rgb(var(--accent))]"
             />
           </label>
           <div className="flex flex-wrap gap-3">
             <button
               onClick={() => void syncNow()}
-              className="flex items-center gap-2 rounded-DEFAULT bg-accent-primary px-4 py-2 text-sm font-medium text-text-parchment transition-colors hover:bg-accent-hover active:scale-[0.97]"
+              className="flex items-center gap-2 rounded-full bg-accent-primary px-4 py-2 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover"
             >
               <RefreshCw size={15} /> Sync now
             </button>
             <button
               onClick={() => void regenerateRecoveryKey()}
-              className="flex items-center gap-2 rounded-DEFAULT border border-border-ash px-4 py-2 text-sm text-text-parchment transition-colors hover:bg-background-tertiary"
+              className="flex items-center gap-2 rounded border border-border-ash px-4 py-2 text-sm text-text-parchment transition-colors hover:bg-background-tertiary"
             >
               <KeyRound size={15} /> Recovery key
             </button>
             <button
               onClick={signOut}
-              className="flex items-center gap-2 rounded-DEFAULT border border-border-ash px-4 py-2 text-sm text-text-parchment transition-colors hover:bg-background-tertiary"
+              className="flex items-center gap-2 rounded border border-border-ash px-4 py-2 text-sm text-text-parchment transition-colors hover:bg-background-tertiary"
             >
               <LogOut size={15} /> Sign out
             </button>
             <button
-              onClick={() => {
-                if (window.confirm("Forget this account on this device? Your encrypted data stays in the cloud; you'll need your passphrase to sign back in.")) {
+              onClick={async () => {
+                const ok = await confirmDialog(
+                  "Forget this account on this device? Your encrypted data stays in the cloud; you'll need your passphrase to sign back in.",
+                  "Forget account",
+                );
+                if (ok) {
                   forgetAccount();
                   setEmail("");
                 }
               }}
-              className="flex items-center gap-2 rounded-DEFAULT border border-accent-terracotta/40 px-4 py-2 text-sm text-accent-terracotta transition-colors hover:bg-accent-terracotta/10"
+              className="flex items-center gap-2 rounded border border-accent-terracotta/40 px-4 py-2 text-sm text-accent-terracotta transition-colors hover:bg-accent-terracotta/10"
             >
               <Trash2 size={15} /> Forget account
             </button>
@@ -159,16 +164,16 @@ export function SyncSettings() {
           )}
 
           {mode === "setup" && (
-            <p className="font-mono text-[10px] leading-relaxed text-text-stone">
+            <p className="text-[11px] leading-relaxed text-text-stone">
               ⚠ There is no password reset. If you forget the passphrase, the encrypted
-              data cannot be recovered — that&apos;s what keeps it private.
+              data cannot be recovered. That&apos;s what keeps it private.
             </p>
           )}
 
           <button
             disabled={busy}
             onClick={mode === "setup" ? submitSetup : submitUnlock}
-            className="flex items-center gap-2 rounded-DEFAULT bg-accent-primary px-5 py-2.5 text-sm font-medium text-text-parchment transition-colors hover:bg-accent-hover active:scale-[0.97] disabled:opacity-50"
+            className="flex items-center gap-2 rounded-full bg-accent-primary px-5 py-2.5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
             {busy && <Loader2 size={15} className="animate-spin" />}
             {mode === "setup" ? "Enable encrypted sync" : "Unlock & sync"}
@@ -180,7 +185,7 @@ export function SyncSettings() {
                 forgetAccount();
                 setEmail("");
               }}
-              className="block font-mono text-[11px] text-text-stone underline-offset-2 hover:text-text-bone hover:underline"
+              className="block text-xs text-text-stone underline-offset-2 hover:text-text-bone hover:underline"
             >
               Use a different account
             </button>
@@ -210,7 +215,7 @@ function Input({
 }) {
   return (
     <div>
-      <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-text-stone">{label}</label>
+      <label className="mb-1 block text-[11px] text-text-stone">{label}</label>
       <input
         type={type}
         value={value}
@@ -219,7 +224,7 @@ function Input({
         onKeyDown={(e) => e.key === "Enter" && onEnter?.()}
         placeholder={placeholder}
         className={cn(
-          "w-full rounded-DEFAULT border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary",
+          "w-full rounded border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary",
           disabled && "opacity-60",
         )}
       />

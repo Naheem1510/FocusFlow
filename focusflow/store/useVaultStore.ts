@@ -82,6 +82,10 @@ interface VaultState {
   sendLive: (body: string) => void;
   notifyTyping: () => void;
   reactTo: (messageId: string, emoji: string) => void;
+  /** Hides a message on this device only (the other side keeps theirs). */
+  deleteLocal: (messageId: string) => LiveMessage | null;
+  /** Puts a locally deleted message back (undo). */
+  restoreLocal: (msg: LiveMessage) => void;
   /** Leaves & disconnects the active room. */
   leaveActive: () => void;
   /** Disconnects every room (e.g. when turning Zero-Trace back on). */
@@ -323,6 +327,22 @@ export const useVaultStore = create<VaultState>((set, get) => {
       if (!id) return;
       connections.get(id)?.sendReaction(messageId, emoji);
       applyReaction(set, id, messageId, emoji);
+    },
+
+    deleteLocal: (messageId) => {
+      const id = get().activeRoomId;
+      const msg = id ? get().sessions[id]?.messages.find((m) => m.id === messageId) : undefined;
+      if (!id || !msg) return null;
+      patchSession(set, id, (sess) => ({ messages: sess.messages.filter((m) => m.id !== messageId) }));
+      return msg;
+    },
+
+    restoreLocal: (msg) => {
+      const id = get().activeRoomId;
+      if (!id) return;
+      patchSession(set, id, (sess) =>
+        sess.messages.some((m) => m.id === msg.id) ? {} : { messages: [...sess.messages, msg] },
+      );
     },
 
     leaveActive: () =>

@@ -21,6 +21,8 @@ interface TasksState {
   createTask: (input: Partial<Task> & { title: string }) => string;
   updateTask: (id: string, patch: Partial<Task>) => void;
   deleteTask: (id: string) => void;
+  /** Reinserts a deleted task — powers the Undo toast. */
+  restoreTask: (task: Task) => void;
   moveTask: (id: string, column: ColId) => void;
 }
 
@@ -62,6 +64,9 @@ export const useTasksStore = create<TasksState>()(
 
       deleteTask: (id) =>
         set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) })),
+
+      restoreTask: (task) =>
+        set((s) => (s.tasks.some((t) => t.id === task.id) ? s : { tasks: [...s.tasks, task] })),
 
       moveTask: (id, column) =>
         set((s) => ({

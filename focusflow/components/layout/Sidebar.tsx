@@ -20,6 +20,7 @@ import { useNotesStore } from "@/store/useNotesStore";
 import { useTasksStore } from "@/store/useTasksStore";
 import { useSettingsStore } from "@/store/useSettingsStore";
 import { cn } from "@/lib/cn";
+import { SPRING } from "@/lib/motion";
 
 const NAV: { id: SurfaceScreen; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -43,7 +44,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const setScreen = useAppStore((s) => s.setScreen);
   const createNote = useNotesStore((s) => s.createNote);
   const createTask = useTasksStore((s) => s.createTask);
-  const { profileName, plan } = useSettingsStore();
+  const { profileName } = useSettingsStore();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const go = (id: SurfaceScreen) => {
@@ -52,22 +53,22 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   };
 
   const quickActions = [
-    { label: "New Note", icon: FileText, run: () => { createNote(); go("notes"); } },
-    { label: "New Task", icon: CheckSquare, run: () => { createTask({ title: "New task", column: "todo" }); go("tasks"); } },
-    { label: "New Event", icon: Calendar, run: () => go("calendar") },
-    { label: "New Habit", icon: Activity, run: () => go("habits") },
+    { label: "Note", icon: FileText, run: () => { createNote(); go("notes"); } },
+    { label: "Task", icon: CheckSquare, run: () => { createTask({ title: "New task", column: "todo" }); go("tasks"); } },
+    { label: "Event", icon: Calendar, run: () => go("calendar") },
+    { label: "Habit", icon: Activity, run: () => go("habits") },
     { label: "Scan Receipt", icon: Receipt, run: () => go("expenses") },
   ];
 
   return (
     <>
-      <div className="mb-8 px-2">
+      <div className="mb-6 px-2 pt-1">
         <Logo />
       </div>
 
-      <div className="mb-6 flex items-center gap-3 border-b border-border-ash px-2 pb-6">
-        <div className="grid h-10 w-10 place-items-center rounded-full bg-background-tertiary ring-1 ring-border-ash">
-          <span className="font-display text-sm text-text-parchment">
+      <div className="mb-5 flex items-center gap-3 rounded-[16px] px-2 py-2">
+        <div className="grid h-9 w-9 place-items-center rounded-full bg-background-tertiary ring-1 ring-inset ring-border-ash">
+          <span className="text-sm font-medium text-text-parchment">
             {(profileName || "You").charAt(0).toUpperCase()}
           </span>
         </div>
@@ -75,34 +76,40 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           <div className="truncate text-sm font-medium text-text-parchment">
             {profileName || "Set your name"}
           </div>
-          <div className="font-mono text-[11px] tracking-wide text-text-bone">{plan}</div>
+          
         </div>
       </div>
 
       <div className="relative mb-6">
         <button
           onClick={() => setMenuOpen((o) => !o)}
-          className="flex w-full items-center justify-center gap-2 rounded-DEFAULT bg-accent-primary px-4 py-2.5 text-sm font-medium text-text-parchment transition-colors hover:bg-accent-hover active:scale-[0.97]"
+          aria-expanded={menuOpen}
+          className="flex w-full items-center justify-center gap-2 rounded-full bg-accent-primary px-4 py-2.5 text-sm font-semibold text-on-accent shadow-lg transition-colors hover:bg-accent-hover"
         >
-          <Plus size={18} strokeWidth={1.75} /> New Entry
+          <motion.span animate={{ rotate: menuOpen ? 45 : 0 }} transition={SPRING} className="grid">
+            <Plus size={18} strokeWidth={2.25} />
+          </motion.span>
+          New
         </button>
         <AnimatePresence>
           {menuOpen && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
               <motion.div
-                initial={{ opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -6 }}
-                className="absolute left-0 right-0 top-full z-20 mt-1 overflow-hidden rounded-DEFAULT border border-border-ash bg-background-secondary p-1 shadow-2xl"
+                initial={{ opacity: 0, y: -6, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                transition={SPRING}
+                style={{ transformOrigin: "top center" }}
+                className="glass absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-[18px] p-1.5"
               >
                 {quickActions.map(({ label, icon: Icon, run }) => (
                   <button
                     key={label}
                     onClick={() => { run(); setMenuOpen(false); }}
-                    className="flex w-full items-center gap-3 rounded-sm px-3 py-2 text-sm text-text-bone transition-colors hover:bg-background-tertiary hover:text-text-parchment"
+                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-text-parchment transition-colors hover:bg-background-tertiary"
                   >
-                    <Icon size={16} strokeWidth={1.75} /> {label}
+                    <Icon size={16} strokeWidth={1.75} className="text-text-stone" /> {label}
                   </button>
                 ))}
               </motion.div>
@@ -111,58 +118,58 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </AnimatePresence>
       </div>
 
-      <div className="custom-scrollbar flex-1 space-y-1 overflow-y-auto">
-        {NAV.map(({ id, label, icon: Icon }) => {
-          const active = !isVaultActive && activeScreen === id;
-          return (
-            <button
-              key={id}
-              onClick={() => go(id)}
-              className={cn(
-                "group relative flex w-full items-center gap-3 rounded-DEFAULT px-4 py-2.5 text-sm transition-colors",
-                active ? "bg-accent-soft text-text-parchment" : "text-text-bone hover:bg-background-tertiary hover:text-text-parchment",
-              )}
-            >
-              {active && (
-                <motion.span
-                  layoutId="nav-active"
-                  className="absolute right-0 top-1/2 h-6 -translate-y-1/2 rounded-full bg-accent-primary"
-                  style={{ width: 2 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 35 }}
-                />
-              )}
-              <Icon size={20} strokeWidth={1.75} className={active ? "text-accent-primary" : ""} />
-              <span className="font-medium">{label}</span>
-            </button>
-          );
-        })}
+      <div className="custom-scrollbar -mx-1 flex-1 space-y-0.5 overflow-y-auto px-1">
+        {NAV.map(({ id, label, icon: Icon }) => (
+          <NavItem key={id} label={label} icon={Icon} active={!isVaultActive && activeScreen === id} onClick={() => go(id)} />
+        ))}
       </div>
 
-      <div className="mt-auto space-y-1 border-t border-border-ash pt-4">
-        {FOOTER_NAV.map(({ id, label, icon: Icon }) => {
-          const active = !isVaultActive && activeScreen === id;
-          return (
-            <button
-              key={id}
-              onClick={() => go(id)}
-              className={cn(
-                "flex w-full items-center gap-3 rounded-DEFAULT px-4 py-2.5 text-sm transition-colors",
-                active ? "bg-accent-soft text-text-parchment" : "text-text-bone hover:bg-background-tertiary hover:text-text-parchment",
-              )}
-            >
-              <Icon size={20} strokeWidth={1.75} className={active ? "text-accent-primary" : ""} />
-              <span className="font-medium">{label}</span>
-            </button>
-          );
-        })}
+      <div className="mt-auto space-y-0.5 border-t border-border-ash pt-3">
+        {FOOTER_NAV.map(({ id, label, icon: Icon }) => (
+          <NavItem key={id} label={label} icon={Icon} active={!isVaultActive && activeScreen === id} onClick={() => go(id)} />
+        ))}
       </div>
     </>
   );
 }
 
+/** One nav row. The active row's tinted pill glides between items (shared layoutId). */
+function NavItem({
+  label,
+  icon: Icon,
+  active,
+  onClick,
+}: {
+  label: string;
+  icon: typeof LayoutDashboard;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-current={active ? "page" : undefined}
+      className={cn(
+        "relative flex w-full items-center gap-3 rounded-[16px] px-3 py-2 text-[15px] transition-colors",
+        active ? "text-text-parchment" : "text-text-bone hover:bg-background-tertiary hover:text-text-parchment",
+      )}
+    >
+      {active && (
+        <motion.span
+          layoutId="nav-active"
+          transition={SPRING}
+          className="absolute inset-0 rounded-[16px] bg-accent-soft"
+        />
+      )}
+      <Icon size={18} strokeWidth={1.75} className={cn("relative", active ? "text-accent-primary" : "text-text-stone")} />
+      <span className={cn("relative", active && "font-medium")}>{label}</span>
+    </button>
+  );
+}
+
 export function Sidebar() {
   return (
-    <nav className="fixed left-0 top-0 z-40 hidden h-full w-[260px] flex-col border-r border-border-ash bg-background-secondary px-4 py-6 md:flex">
+    <nav className="glass fixed bottom-3 left-3 top-3 z-40 hidden w-[248px] flex-col rounded-[28px] px-3 py-4 md:flex">
       <SidebarContent />
     </nav>
   );

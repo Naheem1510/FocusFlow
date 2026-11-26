@@ -27,14 +27,16 @@ export function Focus() {
   return (
     <div className="flex h-full flex-col items-center justify-center px-4 py-10">
       <div className="mb-8 text-center">
-        <h1 className="font-display text-3xl font-semibold tracking-tight text-text-parchment md:text-4xl">
-          Deep Work Hub
+        <h1 className="font-display text-[34px] font-semibold leading-tight tracking-[-0.02em] text-text-parchment md:text-[40px]">
+          Focus
         </h1>
-        <p className="mt-1 text-text-bone">Single-task. Protect the flow.</p>
+        <p className="mt-1 text-[15px] text-text-bone">
+          {completed} session{completed === 1 ? "" : "s"} today
+        </p>
       </div>
 
       {/* Mode switch */}
-      <div className="mb-6 inline-flex rounded-full border border-border-ash bg-background-secondary p-1">
+      <div className="mb-6 inline-flex rounded-full bg-background-tertiary p-1">
         {(Object.keys(TIMER_MODES) as TimerMode[]).map((m) => {
           const Icon = ICONS[m];
           return (
@@ -43,7 +45,7 @@ export function Focus() {
               onClick={() => setMode(m)}
               className={cn(
                 "flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium transition-colors",
-                mode === m ? "bg-accent-primary text-text-parchment" : "text-text-bone hover:text-text-parchment",
+                mode === m ? "glass text-text-parchment" : "text-text-bone hover:text-text-parchment",
               )}
             >
               <Icon size={16} strokeWidth={1.75} />
@@ -68,17 +70,17 @@ export function Focus() {
               onClick={() => setDuration(mode, p)}
               disabled={running}
               className={cn(
-                "rounded-full px-3 py-1 font-mono text-xs transition-colors",
+                "rounded-full px-3 py-1 text-xs transition-colors",
                 minutes === p
-                  ? "bg-accent-primary text-text-parchment"
-                  : "bg-background-secondary text-text-bone hover:text-text-parchment",
+                  ? "bg-accent-soft font-medium text-accent-primary"
+                  : "bg-background-tertiary text-text-bone hover:text-text-parchment",
               )}
             >
               {p}m
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-3 rounded-full border border-border-ash bg-background-secondary px-2 py-1">
+        <div className="flex items-center gap-3 rounded-full bg-background-tertiary px-2 py-1">
           <button
             onClick={() => setDuration(mode, minutes - 5)}
             disabled={running}
@@ -87,7 +89,7 @@ export function Focus() {
           >
             <Minus size={15} strokeWidth={2} />
           </button>
-          <span className="w-16 text-center font-mono text-xs text-text-parchment">
+          <span className="w-16 text-center tabular-nums text-xs text-text-parchment">
             {minutes} min
           </span>
           <button
@@ -104,13 +106,13 @@ export function Focus() {
       {/* Timer ring */}
       <div className="relative grid place-items-center">
         <svg width="300" height="300" className="-rotate-90">
-          <circle cx="150" cy="150" r="130" fill="none" stroke="#3E3730" strokeWidth="6" />
+          <circle cx="150" cy="150" r="130" fill="none" stroke="rgb(var(--label) / 0.12)" strokeWidth="6" />
           <circle
             cx="150"
             cy="150"
             r="130"
             fill="none"
-            stroke="var(--accent-primary)"
+            stroke="rgb(var(--accent))"
             strokeWidth="6"
             strokeLinecap="round"
             strokeDasharray={RING}
@@ -122,7 +124,7 @@ export function Focus() {
           <span className="font-display text-7xl font-semibold tabular-nums tracking-tight text-text-parchment">
             {mm}:{ss}
           </span>
-          <span className="mt-2 font-mono text-[11px] uppercase tracking-widest text-text-bone">
+          <span className="mt-2 text-xs text-text-bone">
             {running ? "In session" : "Ready"}
           </span>
         </div>
@@ -138,7 +140,7 @@ export function Focus() {
         </button>
         <button
           onClick={toggle}
-          className="grid h-16 w-16 place-items-center rounded-full bg-accent-primary text-text-parchment transition-colors hover:bg-accent-hover active:scale-95"
+          className="grid h-16 w-16 place-items-center rounded-full bg-accent-primary text-on-accent transition-colors hover:bg-accent-hover"
         >
           {running ? (
             <Pause size={26} strokeWidth={2} fill="currentColor" />
@@ -146,14 +148,11 @@ export function Focus() {
             <Play size={26} strokeWidth={2} fill="currentColor" className="ml-1" />
           )}
         </button>
-        <div className="grid h-12 w-12 place-items-center rounded-full border border-border-ash font-mono text-xs text-text-bone">
+        <div className="grid h-12 w-12 place-items-center rounded-full border border-border-ash tabular-nums text-xs text-text-bone">
           {completed}×
         </div>
       </div>
 
-      <p className="mt-6 font-mono text-[11px] tracking-wide text-text-stone">
-        {completed} focus sessions completed today
-      </p>
     </div>
   );
 }

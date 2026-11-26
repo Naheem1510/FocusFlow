@@ -1,14 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { Keyboard, ChevronDown, LifeBuoy, Mail, BookOpen } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/cn";
 
-const SHORTCUTS: [string, string][] = [
-  ["Enter (composer)", "Send message / commit"],
-  ["Esc", "Close dialog · exit Vault"],
-  ["Double-click a day", "New calendar event"],
-  ["Drag a task card", "Move between columns"],
+// Real keys render as keycaps; pointer gestures are plain text.
+const SHORTCUTS: { action: string; keys?: string[]; gesture?: string }[] = [
+  { action: "Send / confirm", keys: ["Enter"] },
+  { action: "New line", keys: ["Shift", "Enter"] },
+  { action: "Close a dialog", keys: ["Esc"] },
+  { action: "New calendar event", gesture: "Double-click a day" },
+  { action: "Move a task", gesture: "Drag its card to another column" },
 ];
 
 const FAQ: { q: string; a: string }[] = [
@@ -22,7 +25,7 @@ const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "What if I forget my sync passphrase?",
-    a: "There is no reset — by design. The passphrase derives the encryption key and is never sent anywhere, so if you lose it the encrypted data cannot be recovered. Keep it somewhere safe.",
+    a: "There is no reset, by design. The passphrase derives the encryption key and is never sent anywhere, so if you lose it the encrypted data cannot be recovered. Keep it somewhere safe.",
   },
   {
     q: "How do I keep my focus streak?",
@@ -38,69 +41,66 @@ export function Support() {
   const [open, setOpen] = useState<number | null>(0);
 
   return (
-    <div className="custom-scrollbar mx-auto h-full max-w-3xl overflow-y-auto px-4 py-6 md:px-12 md:py-10">
-      <h1 className="font-display text-3xl font-semibold tracking-tight text-text-parchment md:text-4xl">
+    <div className="custom-scrollbar mx-auto h-full max-w-7xl overflow-y-auto px-4 py-6 *:max-w-3xl md:px-12 md:py-10">
+      <h1 className="font-display text-[34px] font-semibold leading-tight tracking-[-0.02em] text-text-parchment md:text-[40px]">
         Support
       </h1>
-      <p className="mt-1 text-text-bone">Help, shortcuts and answers.</p>
-
-      {/* Quick links */}
-      <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {[
-          { icon: BookOpen, label: "Guides", sub: "Get started" },
-          { icon: Mail, label: "Email us", sub: "support@focusflow.app" },
-          { icon: LifeBuoy, label: "Status", sub: "All systems normal" },
-        ].map(({ icon: Icon, label, sub }) => (
-          <div key={label} className="rounded-xl border border-border-ash bg-background-secondary p-5">
-            <Icon size={20} strokeWidth={1.75} className="text-accent-primary" />
-            <p className="mt-3 text-sm font-medium text-text-parchment">{label}</p>
-            <p className="font-mono text-[11px] text-text-bone">{sub}</p>
-          </div>
-        ))}
-      </div>
 
       {/* Shortcuts */}
-      <section className="mt-8 rounded-xl border border-border-ash bg-background-secondary p-6">
-        <h2 className="mb-4 flex items-center gap-2 font-display text-lg font-medium text-text-parchment">
-          <Keyboard size={18} /> Keyboard shortcuts
-        </h2>
-        <ul className="divide-y divide-border-ash">
-          {SHORTCUTS.map(([key, desc]) => (
-            <li key={key} className="flex items-center justify-between py-2.5">
-              <span className="text-sm text-text-bone">{desc}</span>
-              <kbd className="rounded-sm border border-border-ash bg-background-tertiary px-2 py-1 font-mono text-[11px] text-text-parchment">
-                {key}
-              </kbd>
-            </li>
-          ))}
-        </ul>
-      </section>
+      <h2 className="mb-2 mt-6 px-4 text-[13px] font-medium text-text-stone">Shortcuts</h2>
+      <ul className="divide-y divide-border-ash overflow-hidden sheet">
+        {SHORTCUTS.map(({ action, keys, gesture }) => (
+          <li key={action} className="flex items-center justify-between gap-4 px-4 py-3">
+            <span className="text-[15px] text-text-parchment">{action}</span>
+            {keys ? (
+              <span className="flex gap-1">
+                {keys.map((k) => (
+                  <kbd
+                    key={k}
+                    className="min-w-[1.75rem] rounded-md bg-background-tertiary px-1.5 py-0.5 text-center font-mono text-xs text-text-parchment shadow-[inset_0_-1px_0_rgb(var(--hairline)/0.2)]"
+                  >
+                    {k}
+                  </kbd>
+                ))}
+              </span>
+            ) : (
+              <span className="text-right text-sm text-text-stone">{gesture}</span>
+            )}
+          </li>
+        ))}
+      </ul>
 
       {/* FAQ */}
-      <section className="mt-8">
-        <h2 className="mb-4 font-display text-lg font-medium text-text-parchment">Frequently asked</h2>
-        <div className="space-y-2">
-          {FAQ.map((item, i) => (
-            <div key={i} className="overflow-hidden rounded-xl border border-border-ash bg-background-secondary">
-              <button
-                onClick={() => setOpen(open === i ? null : i)}
-                className="flex w-full items-center justify-between px-5 py-4 text-left"
-              >
-                <span className="text-sm font-medium text-text-parchment">{item.q}</span>
-                <ChevronDown
-                  size={18}
-                  className={cn("text-text-bone transition-transform", open === i && "rotate-180")}
-                />
-              </button>
+      <h2 className="mb-2 mt-8 px-4 text-[13px] font-medium text-text-stone">Frequently asked</h2>
+      <ul className="divide-y divide-border-ash overflow-hidden sheet">
+        {FAQ.map((item, i) => (
+          <li key={i}>
+            <button
+              onClick={() => setOpen(open === i ? null : i)}
+              aria-expanded={open === i}
+              className="flex w-full items-center justify-between gap-4 px-4 py-3.5 text-left transition-colors hover:bg-background-tertiary"
+            >
+              <span className="text-[15px] font-medium text-text-parchment">{item.q}</span>
+              <ChevronDown
+                size={18}
+                className={cn("flex-shrink-0 text-text-stone transition-transform duration-300", open === i && "rotate-180")}
+              />
+            </button>
+            <AnimatePresence initial={false}>
               {open === i && (
-                <p className="border-t border-border-ash px-5 py-4 text-sm leading-relaxed text-text-bone">
-                  {item.a}
-                </p>
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: "auto", opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  className="overflow-hidden"
+                >
+                  <p className="px-4 pb-4 text-sm leading-relaxed text-text-bone">{item.a}</p>
+                </motion.div>
               )}
-            </div>
-          ))}
-        </div>
-      </section>
+            </AnimatePresence>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -14,12 +14,14 @@ async function post<T>(path: string, body: unknown): Promise<{ status: number; d
 }
 
 export async function fetchSalt(accountId: string) {
-  const { data } = await post<{
+  const { status, data } = await post<{
     exists: boolean;
     salt?: string;
     recoverySalt?: string | null;
     hasRecovery?: boolean;
   }>("/api/sync/salt", { accountId });
+  // A failed request must not read as "account doesn't exist".
+  if (status !== 200 || typeof data.exists !== "boolean") throw new Error(`salt lookup failed (${status})`);
   return data;
 }
 

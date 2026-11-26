@@ -19,6 +19,7 @@ import {
 } from "@/store/useExpensesStore";
 import { scanReceipt } from "@/lib/receipts/scan";
 import { fromISODate, MONTH_NAMES } from "@/lib/date";
+import { useToastStore } from "@/store/useToastStore";
 
 function money(amount: number, currency: string) {
   try {
@@ -41,6 +42,8 @@ export function Expenses() {
   const expenses = useExpensesStore((s) => s.expenses);
   const addExpense = useExpensesStore((s) => s.addExpense);
   const deleteExpense = useExpensesStore((s) => s.deleteExpense);
+  const restoreExpense = useExpensesStore((s) => s.restoreExpense);
+  const showUndo = useToastStore((s) => s.showUndo);
 
   const fileRef = useRef<HTMLInputElement>(null);
   const [scanning, setScanning] = useState(false);
@@ -98,7 +101,7 @@ export function Expenses() {
   const primaryCurrency = expenses[0]?.currency ?? "USD";
 
   return (
-    <div className="mx-auto flex h-full max-w-5xl flex-col px-4 py-6 md:px-12 md:py-10">
+    <div className="mx-auto flex h-full max-w-7xl flex-col px-4 py-6 md:px-12 md:py-10">
       <input
         ref={fileRef}
         type="file"
@@ -110,15 +113,21 @@ export function Expenses() {
 
       <div className="mb-6 flex items-end justify-between">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-text-parchment md:text-4xl">
+          <h1 className="font-display text-[34px] font-semibold leading-tight tracking-[-0.02em] text-text-parchment md:text-[40px]">
             Expenses
           </h1>
-          <p className="mt-1 text-text-bone">Snap a receipt — it lands in the table.</p>
+          <p className="mt-1 text-[15px] text-text-bone">
+            {money(monthTotal, primaryCurrency)} this month
+            <span className="mx-2 text-text-stone">·</span>
+            {expenses.length} receipt{expenses.length === 1 ? "" : "s"}
+            <span className="mx-2 text-text-stone">·</span>
+            {money(expenses.reduce((s, e) => s + e.total, 0), primaryCurrency)} all time
+          </p>
         </div>
         <button
           onClick={() => fileRef.current?.click()}
           disabled={scanning}
-          className="flex items-center gap-2 rounded-DEFAULT bg-accent-primary px-4 py-2.5 text-sm font-medium text-text-parchment transition-colors hover:bg-accent-hover active:scale-[0.97] disabled:opacity-60"
+          className="flex items-center gap-2 rounded-full bg-accent-primary px-4 py-2.5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-60"
         >
           {scanning ? <Loader2 size={16} className="animate-spin" /> : <Camera size={16} />}
           {scanning ? "Reading receipt…" : "Scan receipt"}
@@ -126,7 +135,7 @@ export function Expenses() {
       </div>
 
       {error && (
-        <div className="mb-4 flex items-center justify-between rounded-DEFAULT border border-accent-terracotta/40 bg-accent-terracotta/10 px-4 py-2.5 text-sm text-text-parchment">
+        <div className="mb-4 flex items-center justify-between rounded border border-accent-terracotta/40 bg-accent-terracotta/10 px-4 py-2.5 text-sm text-text-parchment">
           <span>{error}</span>
           <button onClick={() => setError(null)} className="text-text-bone hover:text-text-parchment">
             <X size={15} />
@@ -134,18 +143,6 @@ export function Expenses() {
         </div>
       )}
 
-      {/* Stat cards */}
-      <div className="mb-6 grid grid-cols-3 gap-4">
-        <Stat label="This month" value={money(monthTotal, primaryCurrency)} />
-        <Stat label="Receipts" value={String(expenses.length)} />
-        <Stat
-          label="All-time"
-          value={money(
-            expenses.reduce((s, e) => s + e.total, 0),
-            primaryCurrency,
-          )}
-        />
-      </div>
 
       {/* Category filter */}
       <div className="custom-scrollbar mb-4 flex gap-2 overflow-x-auto pb-1">
@@ -155,7 +152,7 @@ export function Expenses() {
             onClick={() => setFilter(c)}
             className={`whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium transition-colors ${
               filter === c
-                ? "bg-accent-primary text-text-parchment"
+                ? "bg-accent-primary text-on-accent"
                 : "bg-background-secondary text-text-bone hover:text-text-parchment"
             }`}
           >
@@ -171,7 +168,7 @@ export function Expenses() {
             className="flex w-full flex-col items-center gap-2 rounded-xl border border-dashed border-border-ash py-14 text-text-stone transition-colors hover:border-accent-primary hover:text-accent-primary"
           >
             <Receipt size={28} strokeWidth={1.5} />
-            <span className="font-mono text-xs">No expenses yet — scan your first receipt</span>
+            <span className="text-xs">No expenses yet. Scan your first receipt.</span>
           </button>
         )}
 
@@ -181,7 +178,7 @@ export function Expenses() {
               <h2 className="font-display text-lg font-semibold text-text-parchment">
                 {monthLabel(g.key)}
               </h2>
-              <span className="font-mono text-sm text-accent-primary">
+              <span className="tabular-nums text-sm text-accent-primary">
                 {money(g.total, g.currency)}
               </span>
             </div>
@@ -193,7 +190,10 @@ export function Expenses() {
                   open={expanded === e.id}
                   onToggle={() => setExpanded(expanded === e.id ? null : e.id)}
                   onEdit={() => setEditing(e)}
-                  onDelete={() => deleteExpense(e.id)}
+                  onDelete={() => {
+                    deleteExpense(e.id);
+                    showUndo(`Deleted "${e.merchant}"`, () => restoreExpense(e));
+                  }}
                 />
               ))}
             </div>
@@ -202,15 +202,6 @@ export function Expenses() {
       </div>
 
       {editing && <EditModal expense={editing} onClose={() => setEditing(null)} />}
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-xl border border-border-ash bg-background-secondary p-4">
-      <p className="font-mono text-[11px] uppercase tracking-wide text-text-stone">{label}</p>
-      <p className="mt-1 font-display text-xl font-semibold text-text-parchment">{value}</p>
     </div>
   );
 }
@@ -230,12 +221,12 @@ function ExpenseRow({
 }) {
   const hasItems = e.lineItems.length > 0;
   return (
-    <div className="group rounded-xl border border-border-ash bg-background-secondary">
+    <div className="group sheet">
       <div className="flex items-center gap-3 p-4">
         <button
           onClick={onToggle}
           disabled={!hasItems}
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-DEFAULT bg-background-tertiary text-accent-primary disabled:opacity-50"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded bg-background-tertiary text-accent-primary disabled:opacity-50"
         >
           {hasItems ? (
             <ChevronDown size={18} className={`transition-transform ${open ? "rotate-180" : ""}`} />
@@ -245,7 +236,7 @@ function ExpenseRow({
         </button>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium text-text-parchment">{e.merchant}</p>
-          <p className="font-mono text-[11px] text-text-stone">
+          <p className="text-xs text-text-stone">
             {fromISODate(e.date).toLocaleDateString(undefined, {
               day: "numeric",
               month: "short",
@@ -255,7 +246,7 @@ function ExpenseRow({
             <span className="text-accent-sage">{e.category}</span>
           </p>
         </div>
-        <span className="font-mono text-sm text-text-parchment">{money(e.total, e.currency)}</span>
+        <span className="tabular-nums text-sm text-text-parchment">{money(e.total, e.currency)}</span>
         <div className="flex items-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
           <button onClick={onEdit} className="p-1 text-text-stone hover:text-accent-primary">
             <Pencil size={15} />
@@ -278,7 +269,7 @@ function ExpenseRow({
                       <span className="text-text-stone"> ×{li.quantity}</span>
                     ) : null}
                   </td>
-                  <td className="py-1 text-right font-mono text-text-parchment">
+                  <td className="py-1 text-right tabular-nums text-text-parchment">
                     {li.price != null ? money(li.price, e.currency) : "—"}
                   </td>
                 </tr>
@@ -286,7 +277,7 @@ function ExpenseRow({
               {e.tax != null && (
                 <tr className="text-text-stone">
                   <td className="py-1 pr-2">Tax</td>
-                  <td className="py-1 text-right font-mono">{money(e.tax, e.currency)}</td>
+                  <td className="py-1 text-right tabular-nums">{money(e.tax, e.currency)}</td>
                 </tr>
               )}
             </tbody>
@@ -317,16 +308,16 @@ function EditModal({ expense, onClose }: { expense: Expense; onClose: () => void
   };
 
   const inputCls =
-    "w-full rounded-DEFAULT border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary";
+    "w-full rounded border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary";
 
   return (
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-sm"
+      className="fixed inset-0 z-50 grid place-items-center scrim fade-in p-4"
       onClick={onClose}
     >
       <div
         onClick={(ev) => ev.stopPropagation()}
-        className="w-full max-w-sm rounded-2xl border border-border-ash bg-background-secondary p-6"
+        className="w-full max-w-sm glass pop-in rounded-[28px] p-6"
       >
         <div className="mb-5 flex items-center justify-between">
           <h2 className="font-display text-xl font-semibold text-text-parchment">Edit expense</h2>
@@ -363,13 +354,13 @@ function EditModal({ expense, onClose }: { expense: Expense; onClose: () => void
         <div className="mt-5 flex gap-2">
           <button
             onClick={save}
-            className="flex flex-1 items-center justify-center gap-2 rounded-DEFAULT bg-accent-primary py-2.5 text-sm font-medium text-text-parchment transition-colors hover:bg-accent-hover"
+            className="flex flex-1 items-center justify-center gap-2 rounded-full bg-accent-primary py-2.5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover"
           >
             <Plus size={15} /> Save
           </button>
           <button
             onClick={onClose}
-            className="rounded-DEFAULT border border-border-ash px-4 py-2.5 text-sm text-text-bone hover:text-text-parchment"
+            className="rounded border border-border-ash px-4 py-2.5 text-sm text-text-bone hover:text-text-parchment"
           >
             Cancel
           </button>

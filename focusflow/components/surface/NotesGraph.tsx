@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ZoomIn, ZoomOut, Maximize2, Share2 } from "lucide-react";
 import { useNotesStore, extractLinkIds } from "@/store/useNotesStore";
-import { ACCENTS, useSettingsStore } from "@/store/useSettingsStore";
+import { useSettingsStore } from "@/store/useSettingsStore";
 import { cn } from "@/lib/cn";
 
 /**
@@ -50,13 +50,41 @@ const ALPHA_DECAY = 0.02;
 const ALPHA_MIN = 0.02;
 const MAX_VELOCITY = 30;
 
-// --- palette (Desert Dusk) ---------------------------------------------------
-const NODE = "#A89F93"; // text-bone
-const NODE_HOVER = "#EDE6DB"; // text-parchment
-const LABEL = "#EDE6DB";
-const LABEL_DIM = "#A89F93"; // text-bone (readable over the label pill)
-const EDGE = "130, 118, 108"; // soft warm grey rgb
-const PILL = "rgba(20, 18, 16, 0.72)"; // label backdrop (bg-vault-ish)
+// --- palette ------------------------------------------------------------------
+// Read from the live CSS theme tokens so the canvas follows light/dark/Vault.
+const PAL = {
+  accent: "#ff6b3d",
+  node: "#a9a1b8",
+  nodeHover: "#faf6fc",
+  label: "#faf6fc",
+  labelDim: "#b9b1c8",
+  edge: "120, 112, 140",
+  rim: "rgba(250, 246, 252, 0.28)",
+  pill: "rgba(14, 13, 34, 0.72)",
+  dots: "rgba(250, 246, 252, 0.05)",
+  vignette: "rgba(0, 0, 0, 0.28)",
+};
+
+function readPalette() {
+  const root = document.documentElement;
+  const cs = getComputedStyle(root);
+  const ch = (name: string) => cs.getPropertyValue(name).trim().split(/\s+/).map(Number);
+  const hex = (c: number[]) => "#" + c.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("");
+  const mix = (a: number[], b: number[], t: number) => a.map((x, i) => x * t + b[i] * (1 - t));
+  const label = ch("--label");
+  const light = root.dataset.theme === "light";
+  const ground = light ? [250, 245, 247] : [24, 22, 46];
+  PAL.accent = hex(ch("--accent"));
+  PAL.node = hex(mix(label, ground, 0.55));
+  PAL.nodeHover = hex(label);
+  PAL.label = hex(label);
+  PAL.labelDim = hex(mix(label, ground, 0.72));
+  PAL.edge = mix(label, ground, 0.32).map(Math.round).join(", ");
+  PAL.rim = `rgba(${label.join(", ")}, 0.28)`;
+  PAL.pill = light ? "rgba(255, 255, 255, 0.8)" : "rgba(14, 13, 34, 0.72)";
+  PAL.dots = `rgba(${label.join(", ")}, ${light ? 0.07 : 0.05})`;
+  PAL.vignette = light ? "rgba(90, 40, 80, 0.06)" : "rgba(0, 0, 0, 0.28)";
+}
 
 export function NotesGraph({
   className,
@@ -68,7 +96,21 @@ export function NotesGraph({
   const notes = useNotesStore((s) => s.notes);
   const activeId = useNotesStore((s) => s.activeId);
   const accentKey = useSettingsStore((s) => s.accent);
-  const accent = ACCENTS[accentKey]?.primary ?? ACCENTS.terracotta.primary;
+  const appearance = useSettingsStore((s) => s.appearance);
+  const [accent, setAccent] = useState(PAL.accent);
+
+  // Re-read the theme palette whenever the accent, appearance or Vault tint changes.
+  useEffect(() => {
+    const refresh = () => {
+      readPalette();
+      setAccent(PAL.accent);
+      renderOnceRef.current?.();
+    };
+    refresh();
+    const mo = new MutationObserver(refresh);
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "data-vault", "style"] });
+    return () => mo.disconnect();
+  }, [accentKey, appearance]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -324,7 +366,7 @@ export function NotesGraph({
           ctx.lineWidth = 1.8;
           ctx.globalAlpha = 0.85;
         } else {
-          ctx.strokeStyle = `rgb(${EDGE})`;
+          ctx.strokeStyle = `rgb(${PAL.edge})`;
           ctx.lineWidth = 1.1;
           ctx.globalAlpha = near ? 0.06 : 0.2;
         }
@@ -353,7 +395,7 @@ export function NotesGraph({
         }
 
         ctx.globalAlpha = baseAlpha;
-        const fill = isActive ? acc : isHover ? NODE_HOVER : NODE;
+        const fill = isActive ? acc : isHover ? PAL.nodeHover : PAL.node;
         const core = ctx.createRadialGradient(
           s.x - r * 0.35,
           s.y - r * 0.35,
@@ -371,7 +413,7 @@ export function NotesGraph({
 
         // Subtle rim for definition.
         ctx.lineWidth = 1;
-        ctx.strokeStyle = isActive ? acc : "rgba(237, 230, 219, 0.28)";
+        ctx.strokeStyle = isActive ? acc : PAL.rim;
         ctx.globalAlpha = baseAlpha * (isActive ? 0.9 : 0.5);
         ctx.beginPath();
         ctx.arc(s.x, s.y, r, 0, Math.PI * 2);
@@ -409,11 +451,11 @@ export function NotesGraph({
 
         ctx.globalAlpha = a * (focused ? 0.92 : 0.5);
         roundRectPath(ctx, s.x - tw / 2 - 6, ly - 9, tw + 12, 18, 6);
-        ctx.fillStyle = PILL;
+        ctx.fillStyle = PAL.pill;
         ctx.fill();
 
         ctx.globalAlpha = a;
-        ctx.fillStyle = focused ? LABEL : LABEL_DIM;
+        ctx.fillStyle = focused ? PAL.label : PAL.labelDim;
         ctx.fillText(label, s.x, ly);
       }
       ctx.globalAlpha = 1;
@@ -648,7 +690,7 @@ export function NotesGraph({
     <div
       ref={containerRef}
       className={cn(
-        "relative overflow-hidden rounded-xl bg-background-vault/40",
+        "relative overflow-hidden rounded-xl bg-black/10",
         className,
       )}
     >
@@ -661,7 +703,7 @@ export function NotesGraph({
               <Share2 size={20} />
             </div>
             <p className="text-sm text-text-bone">Your notes graph is empty</p>
-            <p className="mt-1 font-mono text-[11px] text-text-stone">
+            <p className="mt-1 text-xs text-text-stone">
               Create a few notes and nest them to see the connections.
             </p>
           </div>
@@ -670,11 +712,11 @@ export function NotesGraph({
 
       {/* Info chip */}
       {hasNotes && (
-        <div className="pointer-events-none absolute left-4 top-4 rounded-xl border border-border-ash bg-background-secondary/70 px-3 py-2 shadow-lg backdrop-blur-md">
+        <div className="pointer-events-none absolute left-4 top-4 glass rounded-2xl px-3 py-2">
           <div className="flex items-center gap-1.5 text-xs font-medium text-text-parchment">
             <Share2 size={13} className="text-accent-primary" /> Notes graph
           </div>
-          <div className="mt-1 flex items-center gap-3 font-mono text-[10px] text-text-stone">
+          <div className="mt-1 flex items-center gap-3 text-[11px] text-text-stone">
             <span>{notes.length} note{notes.length === 1 ? "" : "s"}</span>
             <span>·</span>
             <span>{linkCount} link{linkCount === 1 ? "" : "s"}</span>
@@ -683,7 +725,7 @@ export function NotesGraph({
       )}
 
       {/* Controls */}
-      <div className="absolute bottom-4 right-4 flex flex-col gap-0.5 rounded-xl border border-border-ash bg-background-secondary/70 p-1 shadow-xl backdrop-blur-md">
+      <div className="absolute bottom-4 right-4 flex flex-col gap-0.5 glass rounded-2xl p-1">
         <GraphButton label="Zoom in" onClick={() => zoomBy(1.25)}>
           <ZoomIn size={16} />
         </GraphButton>
@@ -698,7 +740,7 @@ export function NotesGraph({
 
       {/* Legend hint */}
       {hasNotes && (
-        <div className="pointer-events-none absolute bottom-4 left-4 hidden items-center gap-2 rounded-full border border-border-ash bg-background-secondary/70 px-3 py-1.5 font-mono text-[10px] text-text-stone shadow-lg backdrop-blur-md sm:flex">
+        <div className="pointer-events-none absolute bottom-4 left-4 hidden items-center gap-2 glass rounded-full px-3 py-1.5 text-[11px] text-text-stone sm:flex">
           <span
             className="inline-block h-2.5 w-2.5 rounded-full"
             style={{ backgroundColor: accent }}
@@ -724,7 +766,7 @@ function GraphButton({
       onClick={onClick}
       title={label}
       aria-label={label}
-      className="grid h-8 w-8 place-items-center rounded-DEFAULT text-text-bone transition-colors hover:bg-background-tertiary hover:text-accent-primary active:scale-95"
+      className="grid h-8 w-8 place-items-center rounded text-text-bone transition-colors hover:bg-background-tertiary hover:text-accent-primary"
     >
       {children}
     </button>
@@ -764,7 +806,7 @@ function drawBackdrop(
     Math.max(w, h) * 0.75,
   );
   vignette.addColorStop(0, "rgba(0, 0, 0, 0)");
-  vignette.addColorStop(1, "rgba(0, 0, 0, 0.28)");
+  vignette.addColorStop(1, PAL.vignette);
   ctx.fillStyle = vignette;
   ctx.fillRect(0, 0, w, h);
 
@@ -772,7 +814,7 @@ function drawBackdrop(
   if (spacing > 12) {
     const ox = ((cam.x % spacing) + spacing) % spacing;
     const oy = ((cam.y % spacing) + spacing) % spacing;
-    ctx.fillStyle = "rgba(237, 230, 219, 0.045)";
+    ctx.fillStyle = PAL.dots;
     for (let x = ox; x < w; x += spacing) {
       for (let y = oy; y < h; y += spacing) {
         ctx.fillRect(x, y, 1.5, 1.5);

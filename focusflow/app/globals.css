@@ -2,40 +2,176 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ─── Theme tokens ────────────────────────────────────────────────────────────
+   Every colour is RGB channels (+ an optional default alpha `-a`) so Tailwind
+   opacity modifiers keep working. Dark is the default; [data-theme="light"]
+   swaps the whole set; [data-vault] re-tints for the hidden layer.
+   The surface accent is chosen in Settings (useAccentTheme sets --sa-*). */
+
 :root {
-  /* Surface (productivity) theme — Burnt Terracotta accent on Warm Charcoal.
-     The surface accent is indirected through --surface-accent* so Settings can
-     re-theme it without overriding the Vault's accent (which is set directly
-     below and therefore always wins in vault mode). */
-  --surface-accent: #c4654a;
-  --surface-accent-hover: #a8503a;
-  --surface-accent-soft: rgba(196, 101, 74, 0.15);
-  --bg-base: #1e1b18;
-  --accent-primary: var(--surface-accent);
-  --accent-hover: var(--surface-accent-hover);
-  --accent-soft: var(--surface-accent-soft);
+  color-scheme: dark;
+
+  --bg: 14 13 34;
+  --base: 0 0 0;
+  --base-a: 0;
+  --sheet: 34 30 60;
+  --sheet-a: 0.56;
+  --sheet-strong: 26 24 50;
+  --sheet-strong-a: 0.74;
+  --fill: 255 255 255;
+  --fill-a: 0.075;
+  --hairline: 255 255 255;
+  --hairline-a: 0.1;
+
+  --label: 250 246 252;
+  --label-2: 236 230 246;
+  --label-2-a: 0.76;
+  --label-3: 236 230 246;
+  --label-3-a: 0.58;
+
+  --accent: var(--sa-dark, 255 107 61);
+  --accent-hover: var(--sa-dark-hover, 255 134 96);
+  --accent-soft: var(--accent);
+  --accent-soft-a: 0.16;
+  --on-accent: 26 11 5;
+
+  --danger: 255 106 94;
+  --success: 78 214 142;
+  --warning: 255 198 74;
+  --teal: 69 200 216;
+
+  /* Glass (chrome) material */
+  --glass: 40 34 70;
+  --glass-a: 0.46;
+  --glass-edge: 255 255 255;
+  --glass-edge-a: 0.13;
+  --shine-a: 0.14;
+  --shadow: 6 2 20;
+  --scrim-a: 0.38;
+
+  /* Dusk wallpaper */
+  --wp-base: #0e0d22;
+  --wp-1: #3a2f8a; /* indigo */
+  --wp-2: #6e2458; /* plum */
+  --wp-3: #ff6a3d; /* ember */
+  --wp-4: #ffae78; /* apricot */
+  --wp-3-o: 0.34;
+  --wp-4-o: 0.2;
+  --grain-o: 0.07;
 }
 
-/* Vault (covert) theme — Electric Teal accent on Deep Obsidian.
-   Driven by a single attribute on <html> so the whole app crossfades. */
-html[data-vault="true"] {
-  --bg-base: #141210;
-  --accent-primary: #38bec9;
-  --accent-hover: #2aa3ad;
-  --accent-soft: rgba(56, 190, 201, 0.12);
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bg: 247 240 242;
+  --sheet: 255 255 255;
+  --sheet-a: 0.6;
+  --sheet-strong: 255 255 255;
+  --sheet-strong-a: 0.72;
+  --fill: 60 28 52;
+  --fill-a: 0.06;
+  --hairline: 50 20 46;
+  --hairline-a: 0.1;
+
+  --label: 28 20 36;
+  --label-2: 28 20 36;
+  --label-2-a: 0.74;
+  --label-3: 28 20 36;
+  --label-3-a: 0.62;
+
+  --accent: var(--sa-light, 217 72 28);
+  --accent-hover: var(--sa-light-hover, 192 58 18);
+  --accent-soft-a: 0.12;
+  --on-accent: 255 255 255;
+
+  --danger: 214 58 47;
+  --success: 30 138 79;
+  --warning: 168 106 0;
+  --teal: 14 124 137;
+
+  --glass: 255 255 255;
+  --glass-a: 0.52;
+  --glass-edge: 255 255 255;
+  --glass-edge-a: 0.62;
+  --shine-a: 0.7;
+  --shadow: 90 40 80;
+  --scrim-a: 0.18;
+
+  --wp-base: #f6eef0;
+  --wp-1: #c7d8ff; /* sky */
+  --wp-2: #f7c6d8; /* rose */
+  --wp-3: #ffc19b; /* apricot */
+  --wp-4: #e2d3ff; /* lilac */
+  --wp-3-o: 0.7;
+  --wp-4-o: 0.6;
+  --grain-o: 0.05;
 }
+
+/* The Vault: same glass, darker and cooler — dusk turns to deep-sea night. */
+[data-vault="true"] {
+  --accent: 69 200 216;
+  --accent-hover: 104 216 228;
+  --on-accent: 4 24 28;
+  --sheet: 18 26 40;
+  --sheet-strong: 12 18 30;
+  --glass: 16 26 42;
+
+  --wp-base: #04080f;
+  --wp-1: #0d3546;
+  --wp-2: #1a2150;
+  --wp-3: #0f6066;
+  --wp-4: #2a1d4c;
+  --wp-3-o: 0.28;
+  --wp-4-o: 0.3;
+}
+[data-theme="light"][data-vault="true"] {
+  --accent: 14 124 137;
+  --accent-hover: 10 104 115;
+  --on-accent: 255 255 255;
+  --sheet: 240 246 250;
+  --sheet-strong: 236 243 248;
+  --glass: 236 244 250;
+
+  --wp-base: #9fb0bd;
+  --wp-1: #5e8fa3;
+  --wp-2: #7a84b8;
+  --wp-3: #4f9c9a;
+  --wp-4: #8e86bf;
+  --wp-3-o: 0.7;
+  --wp-4-o: 0.6;
+  --glass-a: 0.62;
+}
+
+/* ─── Base ──────────────────────────────────────────────────────────────────── */
 
 html {
-  /* 600ms seamless crossfade between surface and vault */
-  transition: background-color 600ms ease, color 600ms ease;
+  background-color: var(--wp-base);
+  transition: background-color 700ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 body {
-  background-color: var(--bg-base);
-  color: #ede6db;
-  transition: background-color 600ms ease;
+  background-color: transparent;
+  color: rgb(var(--label));
+  font-feature-settings: "ss01", "cv11";
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Numbers line up everywhere: times, money, counts, streaks. */
+body {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: rgb(var(--accent) / 0.28);
+  color: rgb(var(--label));
+}
+html {
+  caret-color: rgb(var(--accent));
+  scrollbar-color: rgb(var(--label) / 0.18) transparent;
+  scrollbar-width: thin;
 }
 
 /* Keyboard focus — a clear accent ring, no ring on mouse/touch focus. */
@@ -43,13 +179,215 @@ body {
   outline: none;
 }
 :focus-visible {
-  outline: 2px solid var(--accent-primary);
+  outline: 2px solid rgb(var(--accent));
   outline-offset: 2px;
-  border-radius: 4px;
+  border-radius: 6px;
 }
 
-/* Honour reduced-motion for CSS transitions/animations too
-   (framer-motion is handled separately via <MotionConfig>). */
+/* Physical press: every button gives under the finger and springs back.
+   Uses the individual `scale` property so it composes with Tailwind transforms. */
+button:not(:disabled),
+a[href],
+[role="button"] {
+  transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
+}
+button:not(:disabled):active,
+[role="button"]:active {
+  scale: 0.965;
+  transition-duration: 90ms;
+}
+
+/* ─── Materials ─────────────────────────────────────────────────────────────── */
+
+@layer components {
+  /* Glass: floating chrome only (sidebar, bars, popovers, sheets, dialogs). */
+  .glass {
+    background-color: rgb(var(--glass) / var(--glass-a));
+    background-image: linear-gradient(
+      180deg,
+      rgb(255 255 255 / calc(var(--shine-a) * 0.5)) 0%,
+      rgb(255 255 255 / 0) 42%
+    );
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    border: 1px solid rgb(var(--glass-edge) / var(--glass-edge-a));
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / var(--shine-a)),
+      inset 0 -1px 0 0 rgb(255 255 255 / calc(var(--shine-a) * 0.25)),
+      0 1px 2px rgb(0 0 0 / 0.08),
+      0 18px 48px -16px rgb(var(--shadow) / 0.45);
+  }
+
+  /* Sheet: the calmer, thicker content material. */
+  .sheet {
+    background-color: rgb(var(--sheet) / var(--sheet-a));
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    backdrop-filter: blur(22px) saturate(160%);
+    border: 1px solid rgb(var(--hairline) / var(--hairline-a));
+    border-radius: 1.375rem;
+    box-shadow:
+      inset 0 1px 0 0 rgb(255 255 255 / calc(var(--shine-a) * 0.6)),
+      0 1px 2px rgb(0 0 0 / 0.06),
+      0 12px 32px -18px rgb(var(--shadow) / 0.35);
+  }
+
+  /* Thicker glass for sheets that sit over busy content. */
+  .glass-thick {
+    background-color: rgb(var(--glass) / 0.9);
+  }
+
+  /* Dim layer behind dialogs and drawers. */
+  .scrim {
+    background-color: rgb(var(--shadow) / var(--scrim-a));
+  }
+
+  /* Dialog / popover entrance: a soft spring up from 94%. */
+  .pop-in {
+    animation: pop-in 420ms cubic-bezier(0.32, 0.72, 0, 1) both;
+    transform-origin: 50% 60%;
+  }
+  .fade-in {
+    animation: fade-in 260ms cubic-bezier(0.32, 0.72, 0, 1) both;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* ─── Wallpaper ─────────────────────────────────────────────────────────────── */
+
+.wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background-color: var(--wp-base);
+  transition: background-color 900ms cubic-bezier(0.32, 0.72, 0, 1);
+  pointer-events: none;
+}
+.wallpaper.is-local {
+  position: absolute;
+  z-index: 0;
+}
+.wp-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(90px);
+  will-change: transform;
+  transition: background-color 900ms cubic-bezier(0.32, 0.72, 0, 1), opacity 900ms ease;
+}
+/* Parallax: each light field sits at its own depth and drifts against the
+   pointer / tilt (--wp-mx/--wp-my, -1..1, set by useWallpaperParallax).
+   `translate` composes with the slow drift animation's `transform`. */
+.wp-blob {
+  translate: calc(var(--wp-mx, 0) * var(--depth) * -1) calc(var(--wp-my, 0) * var(--depth) * -1);
+}
+.wp-1 {
+  --depth: 28px;
+  background-color: var(--wp-1);
+  width: 62vmax;
+  height: 62vmax;
+  left: -18vmax;
+  top: -24vmax;
+  opacity: 0.85;
+  animation: drift-a 46s ease-in-out infinite alternate;
+}
+.wp-2 {
+  --depth: 52px;
+  background-color: var(--wp-2);
+  width: 54vmax;
+  height: 54vmax;
+  right: -16vmax;
+  top: 8vmax;
+  opacity: 0.8;
+  animation: drift-b 54s ease-in-out infinite alternate;
+}
+.wp-3 {
+  --depth: 76px;
+  background-color: var(--wp-3);
+  width: 46vmax;
+  height: 38vmax;
+  right: 4vmax;
+  bottom: -20vmax;
+  opacity: var(--wp-3-o);
+  animation: drift-c 40s ease-in-out infinite alternate;
+}
+.wp-4 {
+  --depth: 40px;
+  background-color: var(--wp-4);
+  width: 30vmax;
+  height: 30vmax;
+  left: 18vmax;
+  bottom: -14vmax;
+  opacity: var(--wp-4-o);
+  animation: drift-a 60s ease-in-out infinite alternate-reverse;
+}
+/* Fine film grain so the gradients read as light, not as a CSS gradient. */
+.wallpaper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--grain-o);
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+@keyframes drift-a {
+  to {
+    transform: translate3d(8vmax, 6vmax, 0) scale(1.08);
+  }
+}
+@keyframes drift-b {
+  to {
+    transform: translate3d(-10vmax, 8vmax, 0) scale(0.94);
+  }
+}
+@keyframes drift-c {
+  to {
+    transform: translate3d(-6vmax, -7vmax, 0) scale(1.1);
+  }
+}
+
+/* ─── Accessibility fallbacks ───────────────────────────────────────────────── */
+
+/* Reduce Transparency: frost turns nearly solid, nothing blurs. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-a: 0.96;
+    --sheet-a: 0.96;
+    --sheet-strong-a: 0.98;
+  }
+  .glass,
+  .sheet {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root {
+    --glass-a: 0.94;
+    --sheet-a: 0.94;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -58,47 +396,41 @@ body {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
   }
+  .wp-blob {
+    animation: none !important;
+  }
   html {
     transition: none !important;
   }
 }
 
-/* Tactile scrollbar — thin, ash-toned */
+/* Thin scrollbar that floats over glass */
 .custom-scrollbar::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 10px;
+  height: 10px;
 }
 .custom-scrollbar::-webkit-scrollbar-track {
   background: transparent;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background-color: #3e3730;
-  border-radius: 4px;
+  background-color: rgb(var(--label) / 0.16);
+  border-radius: 9999px;
+  border: 3px solid transparent;
+  background-clip: padding-box;
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: #55423d;
+  background-color: rgb(var(--label) / 0.3);
 }
 
-/* Subtle shimmer used on progress bars */
-.shimmer-bar {
-  background-image: linear-gradient(
-    100deg,
-    transparent 20%,
-    rgba(237, 230, 219, 0.25) 50%,
-    transparent 80%
-  );
-  background-size: 200% 100%;
+/* Theme switch crossfade (View Transitions where supported). */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
-/* Vault "security glass" — glassmorphism reserved for vault overlays */
-.vault-glass {
-  background: rgba(20, 18, 16, 0.6);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-}
+/* ─── Rich-text note editor ─────────────────────────────────────────────────── */
 
-/* Rich-text note editor — preflight strips these, so restore structure. */
 .rte {
   white-space: pre-wrap; /* render legacy plain-text newlines too */
   word-break: break-word;
@@ -106,20 +438,20 @@ body {
 }
 .rte:empty::before {
   content: attr(data-placeholder);
-  color: #6b6259;
+  color: rgb(var(--label-3) / var(--label-3-a));
   pointer-events: none;
 }
 .rte h1 {
-  font-family: var(--font-fraunces), serif;
   font-size: 1.9em;
-  font-weight: 600;
+  font-weight: 700;
+  letter-spacing: -0.02em;
   line-height: 1.2;
   margin: 0.6em 0 0.3em;
 }
 .rte h2 {
-  font-family: var(--font-fraunces), serif;
-  font-size: 1.45em;
-  font-weight: 500;
+  font-size: 1.4em;
+  font-weight: 650;
+  letter-spacing: -0.015em;
   line-height: 1.25;
   margin: 0.6em 0 0.3em;
 }
@@ -138,23 +470,31 @@ body {
   margin: 0.15em 0;
 }
 .rte blockquote {
-  border-left: 3px solid var(--accent-primary);
-  padding-left: 1em;
+  background: rgb(var(--fill) / var(--fill-a));
+  border-radius: 0.75rem;
+  padding: 0.6em 1em;
   margin: 0.5em 0;
-  color: #dbc1ba;
+  color: rgb(var(--label-2) / var(--label-2-a));
   font-style: italic;
 }
 .rte a {
-  color: var(--accent-primary);
+  color: rgb(var(--accent));
   text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .rte b,
 .rte strong {
   font-weight: 700;
 }
 
-/* Tables — tactile, ash-bordered, with a tinted header row. Cells are editable
-   inline; Tab moves between them and appends rows past the last cell. */
+/* The editor's "default" swatch colour follows the theme. */
+.rte font[color="#ede6db" i],
+.rte [style*="color: rgb(237, 230, 219)"] {
+  color: rgb(var(--label)) !important;
+}
+
+/* Tables — hairline grid with a tinted header row. Cells are editable inline;
+   Tab moves between them and appends rows past the last cell. */
 .rte table {
   border-collapse: collapse;
   width: 100%;
@@ -164,7 +504,7 @@ body {
 }
 .rte th,
 .rte td {
-  border: 1px solid var(--border-ash, #3e3730);
+  border: 1px solid rgb(var(--hairline) / 0.16);
   padding: 0.5em 0.7em;
   text-align: left;
   vertical-align: top;
@@ -172,42 +512,35 @@ body {
   word-break: break-word;
 }
 .rte th {
-  background: rgba(255, 255, 255, 0.04);
-  color: #ede6db;
+  background: rgb(var(--fill) / var(--fill-a));
   font-weight: 600;
 }
 .rte td:focus,
 .rte th:focus {
-  outline: 2px solid var(--accent-primary);
+  outline: 2px solid rgb(var(--accent));
   outline-offset: -2px;
 }
 .rte tbody tr:hover {
-  background: rgba(255, 255, 255, 0.02);
+  background: rgb(var(--fill) / 0.04);
 }
 
 /* Inline [[wiki-links]] — an accent-tinted pill that opens the target note. */
 .rte a.note-link,
 .note-link {
-  color: var(--accent-primary);
-  background: var(--accent-soft);
-  border-radius: 4px;
-  padding: 0.05em 0.32em;
+  color: rgb(var(--accent));
+  background: rgb(var(--accent) / 0.14);
+  border-radius: 6px;
+  padding: 0.05em 0.36em;
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
   font-weight: 500;
-  transition: background-color 120ms ease, color 120ms ease;
-}
-.rte a.note-link::before {
-  content: "🔗";
-  font-size: 0.75em;
-  margin-right: 0.25em;
-  opacity: 0.6;
+  transition: background-color 160ms ease, color 160ms ease;
 }
 .rte a.note-link:hover,
 .note-link:hover {
-  background: var(--accent-primary);
-  color: #1e1b18;
+  background: rgb(var(--accent));
+  color: rgb(var(--on-accent));
 }
 
 /* Print protection — the covert layer is never captured in print / PDF */

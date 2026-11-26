@@ -29,6 +29,8 @@ interface HabitsState {
     target?: number,
   ) => void;
   deleteHabit: (id: string) => void;
+  /** Reinserts a deleted habit — powers the Undo toast. */
+  restoreHabit: (habit: Habit) => void;
   toggle: (id: string, iso: string) => void;
 }
 
@@ -114,6 +116,9 @@ export const useHabitsStore = create<HabitsState>()(
 
       deleteHabit: (id) =>
         set((s) => ({ habits: s.habits.filter((h) => h.id !== id) })),
+
+      restoreHabit: (habit) =>
+        set((s) => (s.habits.some((h) => h.id === habit.id) ? s : { habits: [...s.habits, habit] })),
 
       toggle: (id, iso) =>
         set((s) => ({

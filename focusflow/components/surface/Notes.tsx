@@ -33,6 +33,7 @@ import { NotesGraph } from "./NotesGraph";
 import { htmlToText } from "@/lib/text";
 import { formatDateTime } from "@/lib/date";
 import { cn } from "@/lib/cn";
+import { confirmDialog } from "@/store/useConfirmStore";
 
 type NotesView = "list" | "graph";
 
@@ -45,7 +46,7 @@ function ViewToggle({
   onChange: (v: NotesView) => void;
 }) {
   return (
-    <div className="flex items-center gap-0.5 rounded-DEFAULT border border-border-ash bg-background-tertiary p-0.5">
+    <div className="flex items-center gap-0.5 rounded-full bg-background-tertiary p-0.5">
       {(
         [
           { key: "list", icon: List, label: "List" },
@@ -58,9 +59,9 @@ function ViewToggle({
           title={`${label} view`}
           aria-pressed={value === key}
           className={cn(
-            "flex items-center gap-1.5 rounded-sm px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider transition-colors",
+            "flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition-colors",
             value === key
-              ? "bg-accent-primary text-text-parchment"
+              ? "glass font-medium text-text-parchment"
               : "text-text-bone hover:text-text-parchment",
           )}
         >
@@ -171,9 +172,9 @@ export function Notes() {
     setMobilePane("editor");
   };
 
-  const handleDelete = (note: Note) => {
+  const handleDelete = async (note: Note) => {
     const hasChildren = notes.some((n) => n.parentId === note.id);
-    if (hasChildren && !window.confirm("Delete this note and all of its sub-notes?")) return;
+    if (hasChildren && !(await confirmDialog("Delete this note and all of its sub-notes?"))) return;
     deleteNote(note.id);
   };
 
@@ -207,9 +208,12 @@ export function Notes() {
     setEditingFolder(null);
   };
 
-  const handleRemoveFolder = (f: string) => {
+  const handleRemoveFolder = async (f: string) => {
     const count = notes.filter((n) => n.folder === f).length;
-    if (count > 0 && !window.confirm(`Delete "${f}"? Its ${count} note${count === 1 ? "" : "s"} will move to another folder.`))
+    if (
+      count > 0 &&
+      !(await confirmDialog(`Delete "${f}"? Its ${count} note${count === 1 ? "" : "s"} will move to another folder.`))
+    )
       return;
     removeFolder(f);
     if (folder === f) setFolder("All Notes");
@@ -224,10 +228,10 @@ export function Notes() {
       <div className="flex h-full flex-col">
         <div className="flex items-center justify-between gap-3 border-b border-border-ash p-4 md:p-5">
           <div className="flex items-center gap-3">
-            <h1 className="font-display text-2xl font-semibold text-text-parchment">Notes</h1>
+            <h1 className="font-display text-[28px] font-semibold tracking-[-0.01em] text-text-parchment">Notes</h1>
             <ViewToggle value={view} onChange={setView} />
           </div>
-          <p className="hidden font-mono text-[11px] text-text-stone sm:block">
+          <p className="hidden text-xs text-text-stone sm:block">
             {notes.length} {notes.length === 1 ? "note" : "notes"} · {edgeCount}{" "}
             {edgeCount === 1 ? "link" : "links"}
           </p>
@@ -248,13 +252,13 @@ export function Notes() {
       {/* List pane — full width on mobile; hidden there once a note is open. */}
       <div
         className={cn(
-          "w-full flex-col border-r border-border-ash md:flex md:w-[320px] md:flex-shrink-0",
+          "w-full flex-col md:my-3 md:ml-3 md:flex md:w-[320px] md:flex-shrink-0 md:overflow-hidden md:sheet",
           mobilePane === "editor" ? "hidden md:flex" : "flex",
         )}
       >
         <div className="border-b border-border-ash p-4 md:p-5">
           <div className="mb-4 flex items-center justify-between gap-2">
-            <h1 className="font-display text-2xl font-semibold text-text-parchment">Notes</h1>
+            <h1 className="font-display text-[28px] font-semibold tracking-[-0.01em] text-text-parchment">Notes</h1>
             <div className="flex items-center gap-2">
               <ViewToggle value={view} onChange={setView} />
               <button
@@ -262,7 +266,7 @@ export function Notes() {
                   createNote(folder === "All Notes" ? "Workshop" : folder);
                   setMobilePane("editor");
                 }}
-                className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-DEFAULT bg-accent-primary text-text-parchment transition-colors hover:bg-accent-hover active:scale-95"
+                className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-full bg-accent-primary text-on-accent transition-colors hover:bg-accent-hover"
                 title="New note"
               >
                 <Plus size={18} strokeWidth={1.75} />
@@ -274,8 +278,8 @@ export function Notes() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search notes…"
-              className="w-full rounded-DEFAULT border border-border-ash bg-background-tertiary py-2 pl-9 pr-3 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
+              placeholder="Search notes"
+              className="w-full rounded border border-border-ash bg-background-tertiary py-2 pl-9 pr-3 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
             />
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
@@ -283,7 +287,7 @@ export function Notes() {
             <button
               onClick={() => setFolder("All Notes")}
               className={cn(
-                "flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors",
+                "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition-colors",
                 folder === "All Notes"
                   ? "border-accent-primary bg-accent-soft text-accent-primary"
                   : "border-border-ash text-text-bone hover:text-text-parchment",
@@ -306,7 +310,7 @@ export function Notes() {
                       if (e.key === "Enter") commitRenameFolder();
                       if (e.key === "Escape") setEditingFolder(null);
                     }}
-                    className="w-24 bg-transparent font-mono text-[10px] uppercase tracking-wider text-text-parchment outline-none"
+                    className="w-24 bg-transparent text-[11px] text-text-parchment outline-none"
                   />
                   <button onClick={commitRenameFolder} title="Save" className="text-accent-primary hover:text-accent-hover">
                     <Check size={12} />
@@ -328,7 +332,7 @@ export function Notes() {
                   onDoubleClick={() => startRenameFolder(f)}
                   title="Double-click to rename"
                   className={cn(
-                    "group flex items-center gap-1 rounded-full border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors",
+                    "group flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition-colors",
                     folder === f
                       ? "border-accent-primary bg-accent-soft text-accent-primary"
                       : "border-border-ash text-text-bone hover:text-text-parchment",
@@ -366,7 +370,7 @@ export function Notes() {
                   }}
                   onBlur={commitAddFolder}
                   placeholder="Folder name"
-                  className="w-24 bg-transparent font-mono text-[10px] uppercase tracking-wider text-text-parchment placeholder:text-text-stone outline-none"
+                  className="w-24 bg-transparent text-[11px] text-text-parchment placeholder:text-text-stone outline-none"
                 />
                 <button onClick={commitAddFolder} title="Add" className="text-accent-primary hover:text-accent-hover">
                   <Check size={12} />
@@ -376,7 +380,7 @@ export function Notes() {
               <button
                 onClick={() => setAddingFolder(true)}
                 title="Add folder"
-                className="flex items-center gap-1 rounded-full border border-dashed border-border-ash px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-text-stone transition-colors hover:border-accent-primary hover:text-accent-primary"
+                className="flex items-center gap-1 rounded-full border border-dashed border-border-ash px-2.5 py-1 text-[11px] text-text-stone transition-colors hover:border-accent-primary hover:text-accent-primary"
               >
                 <Plus size={11} /> Folder
               </button>
@@ -399,7 +403,7 @@ export function Notes() {
                   )}
                 >
                   {t.label}
-                  <span className="font-mono text-[9px] opacity-60">{t.count}</span>
+                  <span className="tabular-nums text-[9px] opacity-60">{t.count}</span>
                 </button>
               ))}
               {activeTag && (
@@ -420,17 +424,15 @@ export function Notes() {
             // Flat results while searching or filtering by a tag.
             <>
               {searchResults.length === 0 && (
-                <p className="p-6 text-center font-mono text-xs text-text-stone">No matches.</p>
+                <p className="p-6 text-center text-xs text-text-stone">No matches</p>
               )}
               {searchResults.map((n) => (
                 <button
                   key={n.id}
                   onClick={() => openNote(n.id)}
                   className={cn(
-                    "block w-full border-b border-border-ash border-l-2 px-4 py-3 text-left transition-colors",
-                    n.id === activeId
-                      ? "border-l-accent-primary bg-background-secondary"
-                      : "border-l-transparent hover:bg-background-secondary/50",
+                    "block w-full border-b border-border-ash px-4 py-3 text-left transition-colors",
+                    n.id === activeId ? "bg-background-secondary" : "hover:bg-background-tertiary",
                   )}
                 >
                   <h3 className={cn("truncate text-sm font-semibold", n.id === activeId ? "text-accent-primary" : "text-text-parchment")}>
@@ -444,7 +446,7 @@ export function Notes() {
             // Nested tree.
             <>
               {childrenOf(null).filter(inFolder).length === 0 && (
-                <p className="p-6 text-center font-mono text-xs text-text-stone">
+                <p className="p-6 text-center text-xs text-text-stone">
                   No notes here yet. Tap + to create one.
                 </p>
               )}
@@ -490,7 +492,7 @@ export function Notes() {
           <div className="mx-auto max-w-3xl px-5 py-6 md:px-10 md:py-10">
             {/* Breadcrumb path through the nesting */}
             {notePath(notes, active.id).length > 1 && (
-              <div className="mb-3 flex flex-wrap items-center gap-1 font-mono text-[11px] text-text-bone">
+              <div className="mb-3 flex flex-wrap items-center gap-1 text-xs text-text-bone">
                 {notePath(notes, active.id).map((p, i, arr) => (
                   <span key={p.id} className="flex items-center gap-1">
                     <button
@@ -512,7 +514,7 @@ export function Notes() {
               <select
                 value={active.folder}
                 onChange={(e) => updateNote(active.id, { folder: e.target.value })}
-                className="cursor-pointer rounded-sm border border-border-ash bg-background-tertiary px-2 py-1 font-mono text-[11px] uppercase tracking-widest text-text-bone outline-none focus:border-accent-primary"
+                className="cursor-pointer rounded-sm border border-border-ash bg-background-tertiary px-2 py-1 text-xs text-text-bone outline-none focus:border-accent-primary"
               >
                 {folders.map((f) => (
                   <option key={f} value={f}>{f}</option>
@@ -520,7 +522,7 @@ export function Notes() {
               </select>
               <button
                 onClick={() => handleDelete(active)}
-                className="flex items-center gap-1 rounded-DEFAULT px-2 py-1 text-text-bone transition-colors hover:bg-accent-terracotta/10 hover:text-accent-terracotta"
+                className="flex items-center gap-1 rounded px-2 py-1 text-text-bone transition-colors hover:bg-accent-terracotta/10 hover:text-accent-terracotta"
                 title="Delete note"
               >
                 <Trash2 size={16} />
@@ -580,19 +582,19 @@ export function Notes() {
             {/* Sub-notes (nested pages) */}
             <div className="mt-10 border-t border-border-ash pt-6">
               <div className="mb-3 flex items-center justify-between">
-                <h3 className="flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-widest text-text-bone">
+                <h3 className="flex items-center gap-1.5 text-xs text-text-bone">
                   <CornerDownRight size={13} /> Sub-notes
                 </h3>
                 <button
                   onClick={() => addSubNote(active.id)}
-                  className="flex items-center gap-1.5 rounded-DEFAULT border border-border-ash px-2.5 py-1 text-xs text-text-bone transition-colors hover:border-accent-primary hover:text-accent-primary"
+                  className="flex items-center gap-1.5 rounded border border-border-ash px-2.5 py-1 text-xs text-text-bone transition-colors hover:border-accent-primary hover:text-accent-primary"
                 >
                   <FilePlus size={13} /> Add sub-note
                 </button>
               </div>
               <div className="space-y-1.5">
                 {childrenOf(active.id).length === 0 && (
-                  <p className="font-mono text-[11px] text-text-stone">
+                  <p className="text-xs text-text-stone">
                     No sub-notes yet. Nest a page inside this one.
                   </p>
                 )}
@@ -600,14 +602,14 @@ export function Notes() {
                   <button
                     key={c.id}
                     onClick={() => setActive(c.id)}
-                    className="flex w-full items-center gap-2 rounded-DEFAULT border border-border-ash bg-background-secondary px-3 py-2.5 text-left transition-colors hover:border-accent-primary/50"
+                    className="flex w-full items-center gap-2 rounded border border-border-ash bg-background-secondary px-3 py-2.5 text-left transition-colors hover:border-accent-primary/50"
                   >
                     <FileText size={15} className="flex-shrink-0 text-accent-primary" />
                     <span className="flex-1 truncate text-sm text-text-parchment">
                       {c.title || "Untitled note"}
                     </span>
                     {notes.some((n) => n.parentId === c.id) && (
-                      <span className="font-mono text-[10px] text-text-stone">
+                      <span className="text-[11px] text-text-stone">
                         {notes.filter((n) => n.parentId === c.id).length} nested
                       </span>
                     )}
@@ -623,7 +625,7 @@ export function Notes() {
               if (refs.length === 0) return null;
               return (
                 <div className="mt-10 border-t border-border-ash pt-6">
-                  <h3 className="mb-3 flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-widest text-text-bone">
+                  <h3 className="mb-3 flex items-center gap-1.5 text-xs text-text-bone">
                     <LinkIcon size={13} /> Linked references
                     <span className="rounded-full bg-background-tertiary px-1.5 text-[10px] text-text-stone">
                       {refs.length}
@@ -634,7 +636,7 @@ export function Notes() {
                       <button
                         key={r.id}
                         onClick={() => openNote(r.id)}
-                        className="flex w-full items-start gap-2 rounded-DEFAULT border border-border-ash bg-background-secondary px-3 py-2.5 text-left transition-colors hover:border-accent-primary/50"
+                        className="flex w-full items-start gap-2 rounded border border-border-ash bg-background-secondary px-3 py-2.5 text-left transition-colors hover:border-accent-primary/50"
                       >
                         <FileText size={15} className="mt-0.5 flex-shrink-0 text-accent-primary" />
                         <span className="min-w-0 flex-1">
@@ -653,7 +655,7 @@ export function Notes() {
             })()}
 
             {/* Created / last-edited metadata */}
-            <div className="mt-8 flex flex-col gap-1 border-t border-border-ash pt-4 font-mono text-[11px] text-text-stone">
+            <div className="mt-8 flex flex-col gap-1 border-t border-border-ash pt-4 text-xs text-text-stone">
               <span className="flex items-center gap-1.5">
                 <Clock size={11} /> Created {formatDateTime(active.createdAt)}
               </span>
@@ -667,7 +669,7 @@ export function Notes() {
         <div className="hidden flex-1 place-items-center md:grid">
           <div className="text-center">
             <FileText className="mx-auto mb-3 text-text-stone" />
-            <p className="font-mono text-xs text-text-stone">Select or create a note.</p>
+            <p className="text-xs text-text-stone">Select or create a note</p>
           </div>
         </div>
       )}
@@ -705,10 +707,8 @@ function NoteTree({
     <div>
       <div
         className={cn(
-          "group flex items-center gap-0.5 border-l-2 pr-2 transition-colors",
-          isActive
-            ? "border-l-accent-primary bg-background-secondary"
-            : "border-l-transparent hover:bg-background-secondary/50",
+          "group flex items-center gap-0.5 rounded-sm pr-2 transition-colors",
+          isActive ? "bg-background-secondary" : "hover:bg-background-tertiary",
         )}
         style={{ paddingLeft: 8 + depth * 14 }}
       >

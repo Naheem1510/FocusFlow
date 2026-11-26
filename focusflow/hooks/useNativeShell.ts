@@ -7,7 +7,7 @@ import { useAppStore } from "@/store/useAppStore";
  * Native-shell integration for the Capacitor build. Everything is loaded
  * dynamically and gated behind `Capacitor.isNativePlatform()`, so on the web
  * (and during static export) this hook does nothing. On device it:
- *   - styles the status bar to match the Warm Charcoal theme,
+ *   - styles the status bar to match the dusk wallpaper,
  *   - hides the splash screen once React has mounted,
  *   - maps the Android hardware back button to in-app navigation (exit the
  *     Vault → return to Dashboard → otherwise minimise the app).
@@ -26,11 +26,11 @@ export function useNativeShell() {
         import("@capacitor/splash-screen"),
       ]);
 
-      // Light icons on the dark charcoal background.
+      // Light icons over the dusk wallpaper.
       try {
         await StatusBar.setStyle({ style: Style.Dark });
         if (Capacitor.getPlatform() === "android") {
-          await StatusBar.setBackgroundColor({ color: "#1E1B18" });
+          await StatusBar.setBackgroundColor({ color: "#0E0D22" });
         }
       } catch {
         /* status bar not available */

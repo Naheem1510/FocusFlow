@@ -27,6 +27,7 @@ import {
 } from "@/store/useHabitsStore";
 import { weekDays, fromISODate, todayISO } from "@/lib/date";
 import { cn } from "@/lib/cn";
+import { useToastStore } from "@/store/useToastStore";
 
 const ICONS: Record<HabitIcon, typeof Brain> = {
   brain: Brain,
@@ -38,7 +39,8 @@ const ICONS: Record<HabitIcon, typeof Brain> = {
 const DOW = ["M", "T", "W", "T", "F", "S", "S"];
 
 export function Habits() {
-  const { habits, toggle, createHabit, deleteHabit } = useHabitsStore();
+  const { habits, toggle, createHabit, deleteHabit, restoreHabit } = useHabitsStore();
+  const showUndo = useToastStore((s) => s.showUndo);
   const [adding, setAdding] = useState(false);
   const [name, setName] = useState("");
   const [icon, setIcon] = useState<HabitIcon>("sparkles");
@@ -70,31 +72,32 @@ export function Habits() {
   };
 
   return (
-    <div className="mx-auto flex h-full max-w-5xl flex-col px-4 py-6 md:px-12 md:py-10">
+    <div className="mx-auto flex h-full max-w-7xl flex-col px-4 py-6 md:px-12 md:py-10">
       <div className="mb-6 flex items-end justify-between">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-text-parchment md:text-4xl">Habits</h1>
-          <p className="mt-1 text-text-bone">Quiet consistency over loud streaks.</p>
+          <h1 className="font-display text-[34px] font-semibold leading-tight tracking-[-0.02em] text-text-parchment md:text-[40px]">Habits</h1>
+          <p className="mt-1 text-[15px] text-text-bone">
+            <span className="text-accent-sage">{completionRate}%</span> done this week
+            <span className="mx-2 text-text-stone">·</span>
+            {habits.length} active
+            <span className="mx-2 text-text-stone">·</span>
+            best streak {bestStreak}
+          </p>
         </div>
         <button
           onClick={() => setAdding(true)}
-          className="hidden items-center gap-2 rounded-DEFAULT bg-accent-primary px-4 py-2.5 text-sm font-medium text-text-parchment transition-colors hover:bg-accent-hover active:scale-[0.97] md:flex"
+          className="hidden items-center gap-2 rounded-full bg-accent-primary px-4 py-2.5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover md:flex"
         >
           <Plus size={18} strokeWidth={1.75} /> New Habit
         </button>
       </div>
 
-      <div className="mb-6 grid grid-cols-3 gap-4">
-        <Stat label="This week" value={`${completionRate}%`} tone="text-accent-sage" />
-        <Stat label="Active habits" value={String(habits.length)} tone="text-text-parchment" />
-        <Stat label="Best streak" value={String(bestStreak)} tone="text-accent-ochre" icon />
-      </div>
 
       <div className="custom-scrollbar flex-1 space-y-3 overflow-y-auto">
         {habits.length === 0 && (
           <button
             onClick={() => setAdding(true)}
-            className="w-full rounded-xl border border-dashed border-border-ash py-10 font-mono text-xs text-text-stone transition-colors hover:border-accent-primary hover:text-accent-primary"
+            className="w-full rounded-xl border border-dashed border-border-ash py-10 text-xs text-text-stone transition-colors hover:border-accent-primary hover:text-accent-primary"
           >
             + Add your first habit
           </button>
@@ -105,9 +108,9 @@ export function Habits() {
           const wkCount = weeklyCount(habit, week);
           const metGoal = isWeekly && wkCount >= (habit.target ?? 1);
           return (
-            <div key={habit.id} className="group flex items-center justify-between rounded-xl border border-border-ash bg-background-secondary p-4">
+            <div key={habit.id} className="group flex items-center justify-between sheet p-4">
               <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 place-items-center rounded-DEFAULT bg-background-tertiary text-accent-primary">
+                <div className="grid h-10 w-10 place-items-center rounded bg-background-tertiary text-text-bone">
                   <Icon size={20} strokeWidth={1.75} />
                 </div>
                 <div>
@@ -116,7 +119,7 @@ export function Habits() {
                     {isWeekly && (
                       <span
                         className={cn(
-                          "rounded-full px-1.5 py-0.5 font-mono text-[9px] uppercase tracking-wider",
+                          "rounded-full px-1.5 py-0.5 text-[11px]",
                           metGoal
                             ? "bg-accent-sage/15 text-accent-sage"
                             : "bg-accent-ochre/15 text-accent-ochre",
@@ -126,7 +129,7 @@ export function Habits() {
                       </span>
                     )}
                   </div>
-                  <p className="flex items-center gap-1 font-mono text-[11px] text-accent-sage">
+                  <p className="flex items-center gap-1 text-xs text-accent-sage">
                     {isWeekly ? (
                       <>
                         <CalendarDays size={11} /> {weeklyStreak(habit)} week streak
@@ -145,7 +148,7 @@ export function Habits() {
                   const isFuture = fromISODate(iso) > new Date() && iso !== today;
                   return (
                     <div key={iso} className="flex flex-col items-center gap-1">
-                      <span className="font-mono text-[9px] text-text-stone">{DOW[day]}</span>
+                      <span className="text-[11px] text-text-stone">{DOW[day]}</span>
                       <motion.button
                         whileTap={{ scale: 0.85 }}
                         disabled={isFuture}
@@ -153,9 +156,9 @@ export function Habits() {
                         className={cn(
                           "grid h-8 w-8 place-items-center rounded-full border text-[10px] transition-colors",
                           done
-                            ? "border-accent-sage bg-accent-sage/90 text-background-primary"
+                            ? "border-accent-sage bg-accent-sage/90 text-on-accent"
                             : isFuture
-                              ? "border-border-ash/50 text-text-stone/40"
+                              ? "border-border-ash text-text-stone/40"
                               : "border-dashed border-border-ash text-text-stone hover:border-accent-sage",
                           iso === today && !done && "ring-1 ring-accent-primary/40",
                         )}
@@ -166,7 +169,10 @@ export function Habits() {
                   );
                 })}
                 <button
-                  onClick={() => deleteHabit(habit.id)}
+                  onClick={() => {
+                    deleteHabit(habit.id);
+                    showUndo(`Deleted "${habit.name}"`, () => restoreHabit(habit));
+                  }}
                   className="ml-2 text-text-stone opacity-0 transition-opacity hover:text-accent-terracotta group-hover:opacity-100"
                 >
                   <Trash2 size={15} />
@@ -178,12 +184,12 @@ export function Habits() {
       </div>
 
       {adding && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4 backdrop-blur-sm" onClick={() => setAdding(false)}>
+        <div className="fixed inset-0 z-50 grid place-items-center scrim fade-in p-4" onClick={() => setAdding(false)}>
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 10 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl border border-border-ash bg-background-secondary p-6"
+            className="w-full max-w-sm glass pop-in rounded-[28px] p-6"
           >
             <div className="mb-5 flex items-center justify-between">
               <h2 className="font-display text-xl font-semibold text-text-parchment">New habit</h2>
@@ -197,7 +203,7 @@ export function Habits() {
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && submit()}
               placeholder="e.g. Morning walk"
-              className="w-full rounded-DEFAULT border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
+              className="w-full rounded border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
             />
             <div className="mt-4 flex gap-2">
               {(Object.keys(ICONS) as HabitIcon[]).map((k) => {
@@ -207,7 +213,7 @@ export function Habits() {
                     key={k}
                     onClick={() => setIcon(k)}
                     className={cn(
-                      "grid h-10 flex-1 place-items-center rounded-DEFAULT border transition-colors",
+                      "grid h-10 flex-1 place-items-center rounded border transition-colors",
                       icon === k ? "border-accent-primary bg-accent-soft text-accent-primary" : "border-border-ash text-text-bone hover:text-text-parchment",
                     )}
                   >
@@ -218,7 +224,7 @@ export function Habits() {
             </div>
 
             {/* Cadence: daily (every day) vs weekly (a target number of days). */}
-            <p className="mt-5 mb-2 font-mono text-[11px] uppercase tracking-wider text-text-bone">
+            <p className="mt-5 mb-2 text-xs text-text-bone">
               Frequency
             </p>
             <div className="flex gap-2">
@@ -227,7 +233,7 @@ export function Habits() {
                   key={c}
                   onClick={() => setCadence(c)}
                   className={cn(
-                    "flex flex-1 items-center justify-center gap-1.5 rounded-DEFAULT border py-2 text-sm capitalize transition-colors",
+                    "flex flex-1 items-center justify-center gap-1.5 rounded border py-2 text-sm capitalize transition-colors",
                     cadence === c
                       ? "border-accent-primary bg-accent-soft text-accent-primary"
                       : "border-border-ash text-text-bone hover:text-text-parchment",
@@ -240,7 +246,7 @@ export function Habits() {
             </div>
 
             {cadence === "weekly" && (
-              <div className="mt-3 flex items-center justify-between rounded-DEFAULT border border-border-ash bg-background-tertiary px-3 py-2">
+              <div className="mt-3 flex items-center justify-between rounded border border-border-ash bg-background-tertiary px-3 py-2">
                 <span className="text-sm text-text-bone">Days per week</span>
                 <div className="flex items-center gap-3">
                   <button
@@ -250,7 +256,7 @@ export function Habits() {
                   >
                     <Minus size={15} strokeWidth={2} />
                   </button>
-                  <span className="w-5 text-center font-mono text-sm text-text-parchment">
+                  <span className="w-5 text-center tabular-nums text-sm text-text-parchment">
                     {target}
                   </span>
                   <button
@@ -267,25 +273,13 @@ export function Habits() {
             <button
               onClick={submit}
               disabled={!name.trim()}
-              className="mt-6 w-full rounded-DEFAULT bg-accent-primary py-2.5 text-sm font-medium text-text-parchment transition-colors hover:bg-accent-hover active:scale-[0.97] disabled:opacity-50"
+              className="mt-6 w-full rounded-full bg-accent-primary py-2.5 text-sm font-medium text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50"
             >
               Create habit
             </button>
           </motion.div>
         </div>
       )}
-    </div>
-  );
-}
-
-function Stat({ label, value, tone, icon }: { label: string; value: string; tone: string; icon?: boolean }) {
-  return (
-    <div className="rounded-xl border border-border-ash bg-background-secondary p-5">
-      <p className="font-mono text-[11px] uppercase tracking-wider text-text-bone">{label}</p>
-      <p className={cn("mt-1 flex items-center gap-1 font-display text-3xl font-semibold", tone)}>
-        {icon && <Flame size={24} />}
-        {value}
-      </p>
     </div>
   );
 }

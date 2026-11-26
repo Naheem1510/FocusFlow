@@ -1,22 +1,29 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { motion } from "framer-motion";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useMotionValue, useTransform } from "framer-motion";
 import {
   Lock,
+  Hourglass,
+  Link2,
+  MessageCircle,
+  Inbox,
+  BadgeCheck,
   Plus,
   Search,
   Send,
   Flame,
   ShieldCheck,
-  Paperclip,
   Wifi,
   WifiOff,
   Loader2,
   Copy,
   Check,
+  ChevronDown,
+  Reply,
+  CheckCheck,
   LogOut,
-  KeyRound,
   Users,
   SmilePlus,
   Smile,
@@ -31,8 +38,27 @@ import { useAppStore } from "@/store/useAppStore";
 import { useVaultStore } from "@/store/useVaultStore";
 import { useContactsStore, type SavedContact } from "@/store/useContactsStore";
 import { useSettingsStore } from "@/store/useSettingsStore";
+import { useToastStore } from "@/store/useToastStore";
 import { PinGate } from "./PinGate";
 import { cn } from "@/lib/cn";
+import { SPRING } from "@/lib/motion";
+import {
+  EMOJI_GROUPS,
+  SHORTCODES,
+  searchShortcodes,
+  expandShortcodes,
+  pushRecent,
+  getRecent,
+} from "@/lib/vault/emoji";
+import {
+  dayKey,
+  dayLabel,
+  encodeReply,
+  parseMessage,
+  snippetOf,
+  tokenize,
+  type ReplyRef,
+} from "@/lib/vault/message";
 
 /** Opens a saved contact's room (reusing a live background session) + stamps it. */
 function useConnectContact() {
@@ -46,31 +72,8 @@ function useConnectContact() {
   };
 }
 
-const REACTIONS = ["👍", "❤️", "🔥", "😂", "✊"];
+const REACTIONS = ["❤️", "😂", "👍", "🔥", "😮", "😢", "🙏", "🎉"];
 
-// Curated emoji palette for the composer picker (inserted into the message text).
-const EMOJI_GROUPS: { label: string; emoji: string[] }[] = [
-  {
-    label: "Smileys",
-    emoji: ["😀", "😄", "😁", "😅", "😂", "🙂", "😉", "😍", "😘", "😎", "🤔", "😴", "😇", "🥳", "😭", "😡", "😱", "🤯", "🤗", "🤫", "🙄", "😬"],
-  },
-  {
-    label: "Gestures",
-    emoji: ["👍", "👎", "👌", "✌️", "🤞", "🙏", "👏", "🙌", "🤝", "💪", "✊", "👋", "🫶", "🤙", "👀"],
-  },
-  {
-    label: "Hearts",
-    emoji: ["❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍", "💔", "❤️‍🔥", "💯", "✨", "⭐", "🔥", "🎉", "🎊"],
-  },
-  {
-    label: "Objects",
-    emoji: ["☕", "🍕", "🍻", "🎁", "📌", "💡", "📎", "🔒", "🗝️", "📞", "💬", "✅", "❌", "⚠️", "⏰", "🚀"],
-  },
-];
-
-// Larger one-tap "stickers" — sent immediately and rendered jumbo (no attachment
-// pipeline needed; they ride the existing encrypted text channel as emoji).
-const STICKERS = ["🎉", "🥳", "🔥", "❤️", "😂", "😎", "👍", "🙌", "🤝", "✨", "💯", "🙏", "😭", "😍", "🤔", "👀", "🚀", "💀"];
 
 // Built via `new RegExp` so the Unicode (`u`) flag isn't a compile-time literal
 // (the tsconfig target predates it); modern browsers support it at runtime.
@@ -96,6 +99,9 @@ function timeLabel(ts: number) {
   return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
 }
 
+/** Consecutive messages from one author within 3 minutes read as one burst. */
+const GROUP_GAP_MS = 3 * 60 * 1000;
+
 /** Subscribes to the currently-active room session (or null). */
 function useActiveSession() {
   return useVaultStore((s) =>
@@ -111,18 +117,29 @@ export function Vault() {
   );
 }
 
+// Unsent text per room (memory only — like everything else in the Vault).
+const drafts = new Map<string, string>();
+
 function VaultInner() {
   const exitVault = useAppStore((s) => s.exitVault);
   const s = useVaultStore();
   const active = s.active();
   const contacts = useContactsStore((st) => st.contacts);
+  const showUndo = useToastStore((st) => st.showUndo);
 
-  const [draft, setDraft] = useState("");
+  const [draft, setDraftState] = useState("");
+  const [replyTo, setReplyTo] = useState<ReplyRef | null>(null);
   const [search, setSearch] = useState("");
-  const [lobbyOpen, setLobbyOpen] = useState(false);
+  const [lobbyTab, setLobbyTab] = useState<LobbyTab | null>(null);
+  const setLobbyOpen = (open: boolean) => setLobbyTab(open ? "create" : null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const [atBottom, setAtBottom] = useState(true);
+  const [missed, setMissed] = useState(0);
+  const [unreadFrom, setUnreadFrom] = useState<string | null>(null);
+  const [flashId, setFlashId] = useState<string | null>(null);
 
   const inRoom = active !== null;
+  const roomId = active?.roomId ?? null;
   const liveMessages = active?.messages ?? [];
   const activeContact = active?.token ? contacts.find((c) => c.token === active.token) : undefined;
   const roomTitle = active
@@ -130,6 +147,11 @@ function VaultInner() {
       ? activeContact?.name ?? `Group ${active.roomId.slice(0, 6)}`
       : Object.values(active.peers)[0]?.name ?? `Room ${active.roomId.slice(0, 6)}`
     : "";
+
+  const setDraft = (v: string) => {
+    setDraftState(v);
+    if (roomId) drafts.set(roomId, v);
+  };
 
   // Auto-join when arriving via an invite link (?vault=<token>).
   useEffect(() => {
@@ -140,36 +162,105 @@ function VaultInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Switching rooms: restore that room's draft, drop any pending reply, and
+  // remember where the unread messages start (before the badge is cleared below).
+  useEffect(() => {
+    setDraftState(roomId ? drafts.get(roomId) ?? "" : "");
+    setReplyTo(null);
+    setMissed(0);
+    const sess = roomId ? useVaultStore.getState().sessions[roomId] : null;
+    if (sess && sess.unread > 0) {
+      const sorted = [...sess.messages].sort((a, b) => a.ts - b.ts);
+      setUnreadFrom(sorted[Math.max(0, sorted.length - sess.unread)]?.id ?? null);
+    } else {
+      setUnreadFrom(null);
+    }
+  }, [roomId]);
+
   // Viewing the Vault clears the active room's unread badge. Depends only on the
   // active room + its unread count (not the whole store) to avoid a render loop.
   useEffect(() => {
     useVaultStore.getState().markActiveRead();
   }, [active?.roomId, active?.unread]);
 
-  const messages = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = q
-      ? liveMessages.filter((m) => m.body.toLowerCase().includes(q))
-      : liveMessages;
+  const sorted = useMemo(
     // Sort by timestamp so messages buffered while offline (older) slot into
     // their real chronological place rather than appending at the bottom.
-    return [...list].sort((a, b) => a.ts - b.ts);
-  }, [liveMessages, search]);
+    () => [...liveMessages].sort((a, b) => a.ts - b.ts).map((m) => ({ ...m, parsed: parseMessage(m.body) })),
+    [liveMessages],
+  );
+  const query = search.trim().toLowerCase();
+  const messages = query ? sorted.filter((m) => m.parsed.text.toLowerCase().includes(query)) : sorted;
 
+  // Follow new messages only when the reader is already at the bottom (or just
+  // sent something). Reading back through history is never interrupted; a
+  // "jump to latest" pill counts what arrived meanwhile.
+  const seenRoom = useRef<string | null>(null);
+  const lastCount = useRef(0);
   useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight });
-  }, [messages.length, active?.peerTyping]);
+    const el = scrollRef.current;
+    if (!el) return;
+    const firstPaint = seenRoom.current !== roomId;
+    seenRoom.current = roomId;
+    const grew = messages.length > lastCount.current;
+    lastCount.current = messages.length;
 
-  const handleSend = () => {
-    if (!draft.trim()) return;
-    s.sendLive(draft);
-    setDraft("");
+    if (firstPaint) {
+      const divider = el.querySelector("[data-unread-divider]");
+      if (divider) divider.scrollIntoView({ block: "center" });
+      else el.scrollTop = el.scrollHeight;
+      return;
+    }
+    const mine = messages[messages.length - 1]?.self;
+    if (atBottom || (grew && mine)) {
+      el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    } else if (grew && !mine) {
+      setMissed((n) => n + 1);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages.length, active?.peerTyping, roomId]);
+
+  const onScroll = () => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const bottom = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+    setAtBottom(bottom);
+    if (bottom) setMissed(0);
   };
 
-  const handleSendSticker = (sticker: string) => s.sendLive(sticker);
+  const jumpToLatest = () => {
+    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
+    setMissed(0);
+  };
+
+  const jumpToMessage = (id: string) => {
+    const el = scrollRef.current?.querySelector(`[data-msg="${CSS.escape(id)}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    setFlashId(id);
+    setTimeout(() => setFlashId((f) => (f === id ? null : f)), 1400);
+  };
+
+  const handleSend = () => {
+    const text = expandShortcodes(draft).trim();
+    if (!text) return;
+    s.sendLive(replyTo ? encodeReply(text, replyTo) : text);
+    setDraft("");
+    setReplyTo(null);
+  };
+
+  const handleSendSticker = (sticker: string) => {
+    s.sendLive(replyTo ? encodeReply(sticker, replyTo) : sticker);
+    setReplyTo(null);
+  };
+
+  const deleteForMe = (id: string) => {
+    const gone = s.deleteLocal(id);
+    if (gone) showUndo("Message deleted for you", () => useVaultStore.getState().restoreLocal(gone));
+  };
 
   return (
-    <div className="vault-glass flex h-full flex-col bg-background-base text-text-parchment">
+    <div className="flex h-full flex-col text-text-parchment md:gap-3 md:p-3">
       <VaultHeader
         search={search}
         setSearch={setSearch}
@@ -179,19 +270,18 @@ function VaultInner() {
       <OfflineNotice />
 
       {!inRoom ? (
-        <NoRoomState onJoin={() => setLobbyOpen(true)} />
+        <NoRoomState onJoin={() => setLobbyTab("join")} />
       ) : (
-        <div className="flex flex-1 overflow-hidden">
+        <div className="flex flex-1 gap-3 overflow-hidden">
           {/* Room list */}
-          <aside className="hidden w-60 flex-col border-r border-border-ash bg-background-vault md:flex">
+          <aside className="glass hidden w-64 flex-col overflow-hidden rounded-[28px] md:flex">
             <div className="flex items-center justify-between border-b border-border-ash px-5 py-4">
-              <h2 className="font-mono text-[11px] uppercase tracking-widest text-text-bone">
-                Secure Room
-              </h2>
+              <h2 className="text-sm font-semibold text-text-parchment">Chats</h2>
               <button
                 onClick={() => setLobbyOpen(true)}
-                title="New secure room"
-                className="text-text-bone transition-colors hover:text-accent-primary"
+                title="New chat"
+                aria-label="New chat"
+                className="grid h-7 w-7 place-items-center rounded-full text-text-bone transition-colors hover:bg-background-tertiary hover:text-accent-primary"
               >
                 <Plus size={16} strokeWidth={1.75} />
               </button>
@@ -201,85 +291,139 @@ function VaultInner() {
               <LiveRoomEntry />
 
               <div>
-                <h3 className="mb-2 px-2 font-mono text-[10px] uppercase tracking-widest text-text-stone">
-                  Contacts
-                </h3>
+                <h3 className="mb-2 px-2 text-xs font-medium text-text-stone">Contacts</h3>
                 <SavedContactList />
               </div>
 
               <button
                 onClick={() => setLobbyOpen(true)}
-                className="mt-2 flex w-full items-center gap-2 rounded-DEFAULT border border-dashed border-accent-primary/40 px-3 py-2.5 text-sm text-accent-primary transition-colors hover:bg-accent-soft"
+                className="mt-2 flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-sm text-accent-primary transition-colors hover:bg-accent-soft"
               >
-                <KeyRound size={15} /> New / switch room
+                <Plus size={15} /> Start or join a chat
               </button>
             </div>
 
-            <div className="border-t border-border-ash p-3 font-mono text-[10px] leading-relaxed text-text-stone">
-              <ShieldCheck size={13} className="mb-1 inline text-accent-sage" /> E2E
-              encrypted · keys never leave this device.
-            </div>
+            <p className="border-t border-border-ash p-3 text-xs leading-relaxed text-text-stone">
+              <Lock size={12} className="mr-1 inline -translate-y-px" />End-to-end encrypted. Your keys never leave this device.
+            </p>
           </aside>
 
           {/* Message stream */}
-          <section className="flex flex-1 flex-col">
+          <section className="sheet relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-none border-x-0 md:rounded-[28px] md:border-x">
             <div className="flex items-center justify-between border-b border-border-ash px-4 py-3 md:px-6">
-              <div className="flex items-center gap-2">
-                {active.isGroup ? (
-                  <Users size={16} className="text-accent-primary" />
-                ) : (
-                  <Lock size={16} className="text-accent-primary" />
-                )}
-                <span className="font-medium text-text-parchment">{roomTitle}</span>
-                <PeerBadge isGroup={active.isGroup} />
+              <div className="flex min-w-0 items-center gap-2.5">
+                <span className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-full bg-accent-soft font-display text-sm text-accent-primary">
+                  {active.isGroup ? <Users size={16} /> : roomTitle[0]?.toUpperCase() ?? <Lock size={16} />}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate font-medium leading-tight text-text-parchment">{roomTitle}</p>
+                  {active.peerTyping ? (
+                    <p className="text-xs text-accent-primary">typing…</p>
+                  ) : (
+                    <PeerBadge isGroup={active.isGroup} />
+                  )}
+                </div>
               </div>
-              <span className="hidden font-mono text-[11px] text-text-stone md:inline">
-                Press Esc to exit
+              <span className="hidden text-xs text-text-stone md:inline">
+                <kbd className="rounded border border-border-ash px-1 py-px text-[11px]">Esc</kbd> to leave
               </span>
             </div>
 
             {active.roomNotice && (
-              <div className="border-b border-accent-ochre/30 bg-accent-ochre/10 px-6 py-2 font-mono text-[11px] text-accent-ochre">
+              <div className="border-b border-accent-ochre/30 bg-accent-ochre/10 px-6 py-2 text-xs text-accent-ochre">
                 {active.roomNotice === "expiring"
-                  ? "This room will close soon due to inactivity."
-                  : "This room has been closed."}
+                  ? "This chat will close soon because it's been quiet"
+                  : "This chat has been closed"}
               </div>
             )}
 
             <div
               ref={scrollRef}
-              className="custom-scrollbar flex-1 space-y-4 overflow-y-auto p-4 md:p-6"
+              onScroll={onScroll}
+              className="custom-scrollbar flex-1 overflow-y-auto overflow-x-hidden overscroll-contain p-4 md:p-6"
             >
               {liveMessages.length === 0 && !active.fingerprint && <WaitingForPeer />}
+              {liveMessages.length === 0 && active.fingerprint && <SayHello onPick={(t) => s.sendLive(t)} />}
               {liveMessages.length > 0 && messages.length === 0 && (
-                <p className="pt-8 text-center font-mono text-[11px] text-text-stone">
-                  No messages match “{search.trim()}”.
+                <p className="pt-8 text-center text-sm text-text-stone">
+                  Nothing matches “{search.trim()}”
                 </p>
               )}
-              {messages.map((m, i) => (
-                <Fragment key={m.id}>
-                  {m.buffered && !messages[i - 1]?.buffered && <AwayDivider />}
-                  <Bubble
-                    id={m.id}
-                    self={m.self}
-                    authorName={m.self ? "You" : s.peerName(m.senderId)}
-                    body={m.body}
-                    ts={m.ts}
-                    burnIn={m.burnIn}
-                    index={i}
-                    reactions={m.reactions}
-                    delivered={m.self && active.peerCount > 0}
-                    onReact={(emoji) => s.reactTo(m.id, emoji)}
-                  />
-                </Fragment>
-              ))}
+              {messages.map((m, i) => {
+                const prev = messages[i - 1];
+                const newDay = !prev || dayKey(prev.ts) !== dayKey(m.ts);
+                const unreadStart = m.id === unreadFrom && !query;
+                const continued =
+                  !!prev &&
+                  !newDay &&
+                  !unreadStart &&
+                  prev.senderId === m.senderId &&
+                  prev.self === m.self &&
+                  m.ts - prev.ts < GROUP_GAP_MS &&
+                  !(m.buffered && !prev.buffered);
+                const next = messages[i + 1];
+                const lastInRun =
+                  !next ||
+                  next.senderId !== m.senderId ||
+                  next.self !== m.self ||
+                  next.ts - m.ts >= GROUP_GAP_MS ||
+                  dayKey(next.ts) !== dayKey(m.ts) ||
+                  next.id === unreadFrom;
+                const authorName = m.self ? "You" : s.peerName(m.senderId);
+                return (
+                  <Fragment key={m.id}>
+                    {newDay && <DaySeparator ts={m.ts} />}
+                    {unreadStart && <UnreadDivider />}
+                    {m.buffered && !prev?.buffered && <AwayDivider />}
+                    <Bubble
+                      id={m.id}
+                      self={m.self}
+                      authorName={authorName}
+                      showAuthor={active.isGroup}
+                      text={m.parsed.text}
+                      reply={m.parsed.reply}
+                      ts={m.ts}
+                      burnIn={m.burnIn}
+                      continued={continued}
+                      lastInRun={lastInRun}
+                      reactions={m.reactions}
+                      delivered={lastInRun && m.self ? active.peerCount > 0 : undefined}
+                      highlight={query}
+                      flash={flashId === m.id}
+                      onReact={(emoji) => s.reactTo(m.id, emoji)}
+                      onReply={() => setReplyTo({ id: m.id, author: authorName, snippet: m.parsed.text })}
+                      onJumpTo={jumpToMessage}
+                      onDelete={() => deleteForMe(m.id)}
+                    />
+                  </Fragment>
+                );
+              })}
               {active.peerTyping && (
-                <p className="px-1 font-mono text-[11px] text-text-bone">
-                  {active.typingPeerId ? s.peerName(active.typingPeerId) : "A contact"} is
-                  composing…
-                </p>
+                <TypingBubble
+                  name={active.typingPeerId ? s.peerName(active.typingPeerId) : "Someone"}
+                />
               )}
             </div>
+
+            <AnimatePresence>
+              {!atBottom && !query && (
+                <motion.button
+                  initial={{ opacity: 0, y: 10, scale: 0.9 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 10, scale: 0.9 }}
+                  onClick={jumpToLatest}
+                  aria-label="Jump to latest message"
+                  className="absolute bottom-28 right-5 z-10 flex items-center gap-1.5 glass rounded-full px-3 py-2 text-sm text-text-parchment transition-colors hover:border-accent-primary"
+                >
+                  {missed > 0 && (
+                    <span className="rounded-full bg-accent-primary px-1.5 text-xs font-semibold tabular-nums text-on-accent">
+                      {missed}
+                    </span>
+                  )}
+                  <ChevronDown size={16} />
+                </motion.button>
+              )}
+            </AnimatePresence>
 
             <Composer
               draft={draft}
@@ -288,23 +432,45 @@ function VaultInner() {
               onSendSticker={handleSendSticker}
               placeholderName={roomTitle}
               onType={s.notifyTyping}
+              replyTo={replyTo}
+              onCancelReply={() => setReplyTo(null)}
             />
           </section>
 
           {/* Room info + real participants */}
-          <aside className="hidden w-56 flex-col border-l border-border-ash bg-background-vault lg:flex">
+          <aside className="glass hidden w-60 flex-col overflow-hidden rounded-[28px] lg:flex">
             <RoomInfoPanel />
             <button
               onClick={exitVault}
-              className="m-3 rounded-DEFAULT border border-border-ash py-2 font-mono text-[11px] text-text-bone transition-colors hover:border-accent-primary hover:text-accent-primary"
+              className="m-3 rounded-xl border border-border-ash py-2 text-xs text-text-bone transition-colors hover:border-accent-primary hover:text-accent-primary"
             >
-              Exit Vault (Esc)
+              Leave Vault · Esc
             </button>
           </aside>
         </div>
       )}
 
-      {lobbyOpen && <Lobby onClose={() => setLobbyOpen(false)} />}
+      {lobbyTab && <Lobby initialTab={lobbyTab} onClose={() => setLobbyTab(null)} />}
+    </div>
+  );
+}
+
+function DaySeparator({ ts }: { ts: number }) {
+  return (
+    <div className="sticky top-0 z-[5] flex justify-center py-3">
+      <span className="glass rounded-full px-3 py-1 text-xs font-medium text-text-bone">
+        {dayLabel(ts)}
+      </span>
+    </div>
+  );
+}
+
+function UnreadDivider() {
+  return (
+    <div data-unread-divider className="my-3 flex items-center gap-3">
+      <span className="h-px flex-1 bg-accent-primary/40" />
+      <span className="text-xs font-semibold text-accent-primary">New messages</span>
+      <span className="h-px flex-1 bg-accent-primary/40" />
     </div>
   );
 }
@@ -328,10 +494,10 @@ function VaultHeader({
   const connectionState = active?.connectionState ?? "disconnected";
 
   const status = (() => {
-    if (!inRoom) return { label: "No active room", icon: ShieldCheck, cls: "text-text-bone" };
+    if (!inRoom) return { label: "Not in a chat", icon: ShieldCheck, cls: "text-text-bone" };
     switch (connectionState) {
       case "connected":
-        return { label: "Secure Connection", icon: Wifi, cls: "text-accent-primary" };
+        return { label: "Encrypted & live", icon: Wifi, cls: "text-accent-primary" };
       case "connecting":
         return { label: "Connecting…", icon: Loader2, cls: "text-accent-ochre", spin: true };
       case "reconnecting":
@@ -343,20 +509,22 @@ function VaultHeader({
   const Icon = status.icon;
 
   return (
-    <header className="flex items-center justify-between border-b border-border-ash bg-background-vault px-4 py-3 md:px-8">
+    <header className="glass relative z-10 flex items-center justify-between rounded-none border-x-0 border-t-0 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:rounded-[22px] md:border md:px-5 md:pt-3">
       <div className="flex items-center gap-3">
-        <div className="flex items-center gap-2 font-display text-lg font-semibold tracking-tight text-accent-primary">
-          <Lock size={20} strokeWidth={1.75} />
-          FocusFlow Vault
+        <div className="flex items-center gap-2 font-display text-lg font-semibold text-text-parchment">
+          <span className="grid h-8 w-8 place-items-center rounded-full bg-accent-soft text-accent-primary">
+            <Lock size={16} strokeWidth={2} />
+          </span>
+          Vault
         </div>
         {searchable && (
-          <div className="ml-4 hidden items-center gap-2 rounded-DEFAULT border border-border-ash bg-background-tertiary px-3 py-1.5 md:flex">
+          <div className="ml-4 hidden items-center gap-2 rounded-full border border-border-ash bg-background-tertiary px-3 py-1.5 transition-colors focus-within:border-accent-primary md:flex">
             <Search size={15} strokeWidth={1.75} className="text-text-stone" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search messages…"
-              className="w-48 bg-transparent font-mono text-xs text-text-parchment placeholder:text-text-stone outline-none"
+              placeholder="Search this chat"
+              className="w-48 bg-transparent text-sm text-text-parchment placeholder:text-text-stone outline-none focus-visible:outline-none"
             />
             {search && (
               <button
@@ -364,14 +532,14 @@ function VaultHeader({
                 className="text-text-stone transition-colors hover:text-accent-primary"
                 aria-label="Clear search"
               >
-                <span className="text-xs">✕</span>
+                <X size={14} />
               </button>
             )}
           </div>
         )}
       </div>
       <div className="flex items-center gap-2 md:gap-4">
-        <div className={cn("flex items-center gap-1.5 font-mono text-[11px] tracking-wide", status.cls)}>
+        <div className={cn("flex items-center gap-1.5 text-xs font-medium", status.cls)}>
           <Icon size={14} className={status.spin ? "animate-spin" : ""} />
           <span className="hidden sm:inline">{status.label}</span>
         </div>
@@ -380,7 +548,7 @@ function VaultHeader({
           onClick={onOpenLobby}
           title="Rooms"
           aria-label="Rooms"
-          className="grid h-8 w-8 place-items-center rounded-DEFAULT text-text-bone transition-colors hover:text-accent-primary md:hidden"
+          className="grid h-9 w-9 place-items-center rounded-full text-text-bone transition-colors hover:text-accent-primary md:hidden"
         >
           <Menu size={18} />
         </button>
@@ -388,7 +556,7 @@ function VaultHeader({
           onClick={exitVault}
           title="Exit Vault"
           aria-label="Exit Vault"
-          className="grid h-8 w-8 place-items-center rounded-DEFAULT text-text-bone transition-colors hover:text-accent-primary md:hidden"
+          className="grid h-9 w-9 place-items-center rounded-full text-text-bone transition-colors hover:text-accent-primary md:hidden"
         >
           <X size={18} />
         </button>
@@ -402,16 +570,17 @@ function PeerBadge({ isGroup }: { isGroup?: boolean }) {
   if (!active) return null;
   if (isGroup) {
     return (
-      <span className="flex items-center gap-1 font-mono text-[11px] text-accent-sage">
-        <Users size={11} /> {active.peerCount} online
+      <span className="flex items-center gap-1 text-xs text-accent-sage">
+        <span className="h-1.5 w-1.5 rounded-full bg-accent-sage" /> {active.peerCount} here
       </span>
     );
   }
   if (!active.fingerprint)
-    return <span className="font-mono text-[11px] text-accent-ochre">· awaiting contact</span>;
+    return <span className="text-xs text-accent-ochre">waiting for them to join…</span>;
   return (
-    <span className="flex items-center gap-1 font-mono text-[11px] text-accent-sage">
-      <Users size={11} /> {active.peerCount} online · verified
+    <span className="flex items-center gap-1 text-xs text-accent-sage">
+      <span className="h-1.5 w-1.5 rounded-full bg-accent-sage" />
+      {active.peerCount > 0 ? "online" : "away"} · verified <BadgeCheck size={12} className="inline" />
     </span>
   );
 }
@@ -427,11 +596,11 @@ function OfflineNotice() {
   if (!on || acked) return null;
 
   return (
-    <div className="flex items-start gap-3 border-b border-accent-ochre/30 bg-accent-ochre/10 px-4 py-2.5 md:px-8">
-      <ShieldCheck size={15} className="mt-0.5 flex-shrink-0 text-accent-ochre" />
-      <p className="flex-1 text-[12px] leading-relaxed text-text-bone">
+    <div className="glass flex items-start gap-3 rounded-none border-x-0 px-4 py-2.5 md:rounded-2xl md:border-x md:px-5">
+      <Inbox size={16} className="mt-0.5 flex-shrink-0 text-text-stone" />
+      <p className="flex-1 text-[13px] leading-relaxed text-text-bone">
         <span className="text-text-parchment">Offline delivery is on.</span> Messages
-        sent while you&apos;re away are held encrypted until you reconnect — this keeps
+        sent while you&apos;re away are held encrypted until you reconnect. This keeps
         a long-term key on this device.{" "}
         <button
           onClick={() => setScreen("settings")}
@@ -443,7 +612,7 @@ function OfflineNotice() {
       </p>
       <button
         onClick={ack}
-        className="flex-shrink-0 rounded-DEFAULT px-2 py-0.5 font-mono text-[10px] text-text-stone transition-colors hover:text-accent-primary"
+        className="flex-shrink-0 rounded-full px-2.5 py-0.5 text-xs text-text-bone transition-colors hover:bg-accent-ochre/15 hover:text-text-parchment"
       >
         Got it
       </button>
@@ -454,12 +623,59 @@ function OfflineNotice() {
 /** Divider marking messages that arrived while the user was offline. */
 function AwayDivider() {
   return (
-    <div className="flex items-center gap-3 py-1">
+    <div className="flex items-center gap-3 py-3">
       <span className="h-px flex-1 bg-border-ash" />
-      <span className="font-mono text-[10px] uppercase tracking-widest text-text-stone">
-        Delivered while you were away
-      </span>
+      <span className="flex items-center gap-1.5 text-xs text-text-stone"><Inbox size={12} /> Arrived while you were away</span>
       <span className="h-px flex-1 bg-border-ash" />
+    </div>
+  );
+}
+
+/** "Someone is typing" as a bubble with three bouncing dots. */
+function TypingBubble({ name }: { name: string }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 6 }}
+      animate={{ opacity: 1, y: 0 }}
+      className="mt-3 flex items-center gap-2"
+      aria-live="polite"
+    >
+      <div className="flex items-center gap-1 rounded-2xl rounded-bl-md bg-text-parchment/10 px-3.5 py-3">
+        {[0, 1, 2].map((i) => (
+          <motion.span
+            key={i}
+            className="h-1.5 w-1.5 rounded-full bg-text-bone"
+            animate={{ y: [0, -4, 0], opacity: [0.5, 1, 0.5] }}
+            transition={{ duration: 0.9, repeat: Infinity, delay: i * 0.15, ease: "easeInOut" }}
+          />
+        ))}
+      </div>
+      <span className="text-xs text-text-stone">{name} is typing</span>
+    </motion.div>
+  );
+}
+
+/** Empty, freshly-verified chat: one-tap openers so the first message is easy. */
+function SayHello({ onPick }: { onPick: (text: string) => void }) {
+  const openers = ["👋 Hey!", "Hi there 😊", "You there? 👀", "🔒 We're secure now"];
+  return (
+    <div className="grid h-full place-items-center">
+      <div className="max-w-xs text-center">
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-accent-soft text-accent-primary"><BadgeCheck size={22} /></span>
+        <p className="mt-3 font-display text-lg text-text-parchment">You&apos;re connected</p>
+        <p className="mt-1 text-sm text-text-bone">Keys matched. Say hello</p>
+        <div className="mt-4 flex flex-wrap justify-center gap-2">
+          {openers.map((o) => (
+            <button
+              key={o}
+              onClick={() => onPick(o)}
+              className="rounded-full border border-border-ash px-3 py-1.5 text-sm text-text-parchment transition-colors hover:border-accent-primary hover:bg-accent-soft"
+            >
+              {o}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -470,19 +686,29 @@ function AwayDivider() {
 function SavedContactList() {
   const contacts = useContactsStore((s) => s.contacts);
   const removeContact = useContactsStore((s) => s.removeContact);
+  const restoreContact = useContactsStore((s) => s.restoreContact);
+  const showUndo = useToastStore((s) => s.showUndo);
   const sessions = useVaultStore((s) => s.sessions);
   const activeRoomId = useVaultStore((s) => s.activeRoomId);
   const connect = useConnectContact();
 
   // Per-contact connection state + unread, keyed by invite token.
   const byToken = useMemo(() => {
-    const m: Record<string, { unread: number; connected: boolean; active: boolean }> = {};
+    const m: Record<
+      string,
+      { unread: number; connected: boolean; active: boolean; last?: { text: string; self: boolean; ts: number } }
+    > = {};
     for (const sess of Object.values(sessions)) {
       if (sess.token) {
+        const latest = sess.messages.reduce<(typeof sess.messages)[number] | undefined>(
+          (a, b) => (!a || b.ts > a.ts ? b : a),
+          undefined,
+        );
         m[sess.token] = {
           unread: sess.unread,
           connected: sess.connectionState === "connected",
           active: sess.roomId === activeRoomId,
+          last: latest && { text: parseMessage(latest.body).text, self: latest.self, ts: latest.ts },
         };
       }
     }
@@ -511,28 +737,41 @@ function SavedContactList() {
               onClick={() => void connect(c)}
               title={active ? "Current room" : `Open chat with ${c.name}`}
               className={cn(
-                "flex min-w-0 flex-1 items-center gap-2 rounded-DEFAULT border-l-2 px-2 py-2 text-sm transition-colors disabled:cursor-default",
+                "flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-2 py-2 text-sm transition-colors disabled:cursor-default",
                 active
-                  ? "border-accent-primary bg-background-tertiary font-medium text-accent-primary"
-                  : "border-transparent text-text-bone hover:bg-background-tertiary hover:text-text-parchment",
+                  ? "bg-accent-soft font-medium text-text-parchment"
+                  : "text-text-bone hover:bg-background-tertiary hover:text-text-parchment",
               )}
             >
-              <span className="relative grid h-6 w-6 flex-shrink-0 place-items-center rounded-full bg-background-tertiary font-display text-[11px] text-text-parchment">
+              <span className="relative grid h-8 w-8 flex-shrink-0 place-items-center rounded-full bg-background-tertiary font-display text-sm text-text-parchment">
                 {c.isGroup ? <Users size={13} /> : c.name[0]?.toUpperCase()}
                 {meta?.connected && (
                   <span className="absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full bg-accent-sage ring-2 ring-background-vault" />
                 )}
               </span>
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate">{c.name}</span>
-                {c.isGroup && (c.members?.length ?? 0) > 0 && (
-                  <span className="truncate font-mono text-[9px] text-text-stone">
-                    {c.members!.length + 1} members
+              <span className="flex min-w-0 flex-1 flex-col text-left">
+                <span className="flex items-baseline gap-2">
+                  <span className="truncate">{c.name}</span>
+                  {meta?.last && (
+                    <span className="ml-auto flex-shrink-0 text-[11px] font-normal tabular-nums text-text-stone">
+                      {timeLabel(meta.last.ts)}
+                    </span>
+                  )}
+                </span>
+                {meta?.last ? (
+                  <span className={cn("truncate text-xs font-normal", unread > 0 && !active ? "text-text-parchment" : "text-text-stone")}>
+                    {meta.last.self && "You: "}
+                    {snippetOf(meta.last.text, 40)}
                   </span>
+                ) : (
+                  c.isGroup &&
+                  (c.members?.length ?? 0) > 0 && (
+                    <span className="truncate text-[11px] text-text-stone">{c.members!.length + 1} members</span>
+                  )
                 )}
               </span>
               {unread > 0 && !active ? (
-                <span className="ml-auto grid h-4 min-w-4 place-items-center rounded-full bg-accent-primary px-1 font-mono text-[10px] font-semibold text-background-vault">
+                <span className="ml-auto grid h-5 min-w-5 place-items-center rounded-full bg-accent-primary px-1.5 text-[11px] font-semibold tabular-nums text-on-accent">
                   {unread > 9 ? "9+" : unread}
                 </span>
               ) : (
@@ -540,7 +779,10 @@ function SavedContactList() {
               )}
             </button>
             <button
-              onClick={() => removeContact(c.id)}
+              onClick={() => {
+                removeContact(c.id);
+                showUndo(`Removed "${c.name}"`, () => restoreContact(c));
+              }}
               title="Remove contact"
               className="flex-shrink-0 p-1 text-text-stone opacity-0 transition-opacity hover:text-accent-terracotta group-hover/contact:opacity-100"
             >
@@ -558,7 +800,8 @@ function SaveContactControl() {
   const active = useActiveSession();
   const inviteToken = active?.token ?? null;
   const roomId = active?.roomId ?? null;
-  const { contacts, saveContact, removeContact } = useContactsStore();
+  const { contacts, saveContact, removeContact, restoreContact } = useContactsStore();
+  const showUndo = useToastStore((s) => s.showUndo);
 
   const existing = contacts.find((c) => c.token === inviteToken);
   const firstPeer = active ? Object.values(active.peers)[0] : undefined;
@@ -584,7 +827,7 @@ function SaveContactControl() {
   if (editing) {
     return (
       <div className="mb-4">
-        <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-text-stone">
+        <p className="mb-1 text-xs font-medium text-text-stone">
           {existing ? "Rename contact" : "Save as contact"}
         </p>
         <div className="flex items-center gap-1.5">
@@ -597,11 +840,11 @@ function SaveContactControl() {
               if (e.key === "Escape") setEditing(false);
             }}
             placeholder="Contact name"
-            className="min-w-0 flex-1 rounded-DEFAULT border border-border-ash bg-background-tertiary px-2 py-1.5 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
+            className="min-w-0 flex-1 rounded-xl border border-border-ash bg-background-tertiary px-2 py-1.5 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
           />
           <button
             onClick={save}
-            className="flex-shrink-0 rounded-DEFAULT bg-accent-primary px-3 py-1.5 text-xs font-medium text-text-parchment transition-colors hover:bg-accent-hover"
+            className="flex-shrink-0 rounded-full bg-accent-primary px-3 py-1.5 text-xs font-semibold text-on-accent transition-colors hover:bg-accent-hover"
           >
             Save
           </button>
@@ -613,10 +856,10 @@ function SaveContactControl() {
   if (existing) {
     return (
       <div className="mb-4">
-        <p className="mb-1 font-mono text-[10px] uppercase tracking-wider text-text-stone">
+        <p className="mb-1 text-xs font-medium text-text-stone">
           Saved contact
         </p>
-        <div className="flex items-center gap-2 rounded-DEFAULT border border-accent-sage/30 bg-accent-sage/5 px-2 py-2">
+        <div className="flex items-center gap-2 rounded-xl border border-accent-sage/30 bg-accent-sage/5 px-2 py-2">
           <Bookmark size={14} className="flex-shrink-0 text-accent-sage" />
           <span className="min-w-0 flex-1 truncate text-sm text-text-parchment">
             {existing.name}
@@ -632,7 +875,10 @@ function SaveContactControl() {
             <Pencil size={13} />
           </button>
           <button
-            onClick={() => removeContact(existing.id)}
+            onClick={() => {
+              removeContact(existing.id);
+              showUndo(`Removed "${existing.name}"`, () => restoreContact(existing));
+            }}
             title="Remove contact"
             className="flex-shrink-0 text-text-stone transition-colors hover:text-accent-terracotta"
           >
@@ -646,7 +892,7 @@ function SaveContactControl() {
   return (
     <button
       onClick={() => setEditing(true)}
-      className="mb-4 flex w-full items-center justify-center gap-2 rounded-DEFAULT border border-border-ash px-2 py-2 text-sm text-text-bone transition-colors hover:border-accent-primary hover:text-accent-primary"
+      className="mb-4 flex w-full items-center justify-center gap-2 rounded-xl border border-border-ash px-2 py-2 text-sm text-text-bone transition-colors hover:border-accent-primary hover:text-accent-primary"
     >
       <UserPlus size={14} /> Save as contact
     </button>
@@ -664,21 +910,19 @@ function NoRoomState({ onJoin }: { onJoin: () => void }) {
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-sm text-center"
+        className="glass w-full max-w-sm rounded-[32px] px-6 py-9 text-center"
       >
-        <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-accent-primary/15 text-accent-primary ring-1 ring-accent-primary/30">
-          <KeyRound size={26} strokeWidth={1.75} />
-        </div>
-        <h1 className="font-display text-2xl font-semibold text-text-parchment">
-          No secure room yet
+        <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-accent-soft text-accent-primary"><MessageCircle size={26} strokeWidth={1.75} /></span>
+        <h1 className="mt-4 font-display text-2xl font-semibold text-text-parchment">
+          Start a private chat
         </h1>
-        <p className="mt-1.5 text-sm leading-relaxed text-text-bone">
-          The Vault only ever shows real, end-to-end encrypted conversations.
-          Start a room and share its invite, or join one you were sent.
+        <p className="mt-2 text-sm leading-relaxed text-text-bone">
+          Create a chat and send the invite link to a friend, or paste a link
+          someone sent you. Everything is end-to-end encrypted.
         </p>
 
         {error && (
-          <p className="mx-auto mt-4 max-w-xs rounded-DEFAULT border border-accent-terracotta/30 bg-accent-terracotta/10 px-3 py-2 text-xs text-accent-terracotta">
+          <p className="mx-auto mt-4 max-w-xs rounded-xl border border-accent-terracotta/30 bg-accent-terracotta/10 px-3 py-2 text-xs text-accent-terracotta">
             {error}
           </p>
         )}
@@ -690,37 +934,31 @@ function NoRoomState({ onJoin }: { onJoin: () => void }) {
               clearError();
               void startLiveRoom();
             }}
-            className="flex w-full max-w-xs items-center justify-center gap-2 rounded-DEFAULT bg-accent-primary px-5 py-2.5 text-sm font-medium text-text-parchment transition-colors hover:bg-accent-hover active:scale-[0.98] disabled:opacity-50"
+            className="flex w-full max-w-xs items-center justify-center gap-2 rounded-full bg-accent-primary px-5 py-3 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
-            {connecting ? <Loader2 size={15} className="animate-spin" /> : <Lock size={15} />}
-            Create a secure room
+            {connecting ? <Loader2 size={15} className="animate-spin" /> : <Plus size={16} strokeWidth={2.25} />}
+            {connecting ? "Setting up keys…" : "New chat"}
           </button>
           <button
             onClick={() => {
               clearError();
               onJoin();
             }}
-            className="flex w-full max-w-xs items-center justify-center gap-2 rounded-DEFAULT border border-border-ash px-5 py-2.5 text-sm text-text-bone transition-colors hover:border-accent-primary hover:text-accent-primary"
+            className="flex w-full max-w-xs items-center justify-center gap-2 rounded-full border border-border-ash px-5 py-3 text-sm text-text-parchment transition-colors hover:border-accent-primary hover:text-accent-primary"
           >
-            <KeyRound size={15} /> Join with an invite link
+            <Link2 size={16} /> I have an invite link
           </button>
         </div>
 
         {hasContacts && (
           <div className="mx-auto mt-8 max-w-xs text-left">
-            <p className="mb-2 text-center font-mono text-[10px] uppercase tracking-widest text-text-stone">
-              Saved contacts
-            </p>
+            <p className="mb-2 px-2 text-xs font-medium text-text-stone">Pick up where you left off</p>
             <SavedContactList />
-            <p className="mt-2 text-center font-mono text-[10px] text-text-stone">
-              Tap a contact to reconnect — no link needed.
-            </p>
           </div>
         )}
 
-        <p className="mt-7 flex items-center justify-center gap-1.5 font-mono text-[10px] text-text-stone">
-          <ShieldCheck size={12} className="text-accent-sage" /> Keys are generated
-          on-device · the relay only sees ciphertext.
+        <p className="mt-8 text-xs text-text-stone">
+          Keys are made on this device. The relay only ever sees scrambled text.
         </p>
       </motion.div>
     </div>
@@ -735,11 +973,11 @@ function LiveRoomEntry() {
   const peerName = Object.values(active.peers)[0]?.name;
   return (
     <div>
-      <h3 className="mb-2 px-2 font-mono text-[10px] uppercase tracking-widest text-text-stone">
-        Active
-      </h3>
-      <div className="flex w-full items-center gap-2 rounded-DEFAULT border-l-2 border-accent-primary bg-background-tertiary px-2 py-2 text-sm font-medium text-accent-primary">
-        <Lock size={16} className="opacity-70" />
+      <h3 className="mb-2 px-2 text-xs font-medium text-text-stone">Open now</h3>
+      <div className="flex w-full items-center gap-2.5 rounded-xl bg-accent-soft px-2 py-2 text-sm font-medium text-text-parchment">
+        <span className="grid h-8 w-8 place-items-center rounded-full bg-accent-primary/20 text-accent-primary">
+          <Lock size={14} />
+        </span>
         <span className="truncate">{peerName ?? `Room ${active.roomId.slice(0, 6)}`}</span>
         <span
           className={cn(
@@ -756,16 +994,38 @@ function WaitingForPeer() {
   return (
     <div className="grid h-full place-items-center">
       <div className="max-w-xs text-center">
-        <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-accent-soft text-accent-primary">
-          <KeyRound size={22} />
-        </div>
-        <p className="text-sm text-text-parchment">Waiting for a contact</p>
-        <p className="mt-1 font-mono text-[11px] leading-relaxed text-text-stone">
-          Share the invite link (right panel). Key exchange completes
-          automatically when they join.
+        <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-accent-soft text-accent-primary"><Hourglass size={22} /></span>
+        <p className="mt-3 font-display text-lg text-text-parchment">Waiting for your friend</p>
+        <p className="mt-1 text-sm leading-relaxed text-text-bone">
+          Send them the invite link. The secure handshake happens on its own
+          the moment they open it.
         </p>
+        <InviteCopyButton className="mx-auto mt-4" />
       </div>
     </div>
+  );
+}
+
+function InviteCopyButton({ className }: { className?: string }) {
+  const token = useActiveSession()?.token;
+  const [copied, setCopied] = useState(false);
+  if (!token) return null;
+  const copy = async () => {
+    await navigator.clipboard.writeText(`${window.location.origin}/?vault=${token}`);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+  return (
+    <button
+      onClick={copy}
+      className={cn(
+        "flex items-center gap-2 rounded-full bg-accent-primary px-4 py-2 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover",
+        className,
+      )}
+    >
+      {copied ? <Check size={15} strokeWidth={2.5} /> : <Copy size={15} />}
+      {copied ? "Link copied" : "Copy invite link"}
+    </button>
   );
 }
 
@@ -790,14 +1050,10 @@ function RoomInfoPanel() {
 
   return (
     <div className="flex-1 overflow-y-auto p-4">
-      <h2 className="mb-4 font-mono text-[11px] uppercase tracking-widest text-text-bone">
-        Room Security
-      </h2>
+      <h2 className="mb-4 text-sm font-semibold text-text-parchment">About this chat</h2>
 
       <div className="mb-4">
-        <p className="font-mono text-[10px] uppercase tracking-wider text-text-stone">
-          Presence
-        </p>
+        <p className="text-xs font-medium text-text-stone">Who's here</p>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-text-parchment">
           <span
             className={cn(
@@ -805,19 +1061,15 @@ function RoomInfoPanel() {
               peerCount > 0 ? "bg-accent-primary" : "bg-text-stone",
             )}
           />{" "}
-          {peerCount} contact{peerCount === 1 ? "" : "s"} online
+          {peerCount === 0 ? "Just you for now" : `${peerCount} online`}
         </p>
       </div>
 
       {/* Real participants — each one completed a live key exchange. */}
       <div className="mb-4">
-        <p className="mb-1.5 font-mono text-[10px] uppercase tracking-wider text-text-stone">
-          Participants
-        </p>
+        <p className="mb-1.5 text-xs font-medium text-text-stone">People</p>
         {participants.length === 0 ? (
-          <p className="font-mono text-[11px] text-text-stone">
-            No contacts have joined yet.
-          </p>
+          <p className="text-sm text-text-stone">Nobody has joined yet</p>
         ) : (
           <ul className="space-y-1.5">
             {participants.map((p) => (
@@ -835,7 +1087,7 @@ function RoomInfoPanel() {
                 </div>
                 <div className="min-w-0">
                   <p className="truncate text-sm text-text-parchment">{p.name}</p>
-                  <p className="font-mono text-[9px] text-text-stone">{p.fingerprint}</p>
+                  <p className="font-mono text-[10px] text-text-stone">{p.fingerprint}</p>
                 </div>
               </li>
             ))}
@@ -844,24 +1096,20 @@ function RoomInfoPanel() {
       </div>
 
       <div className="mb-4">
-        <p className="font-mono text-[10px] uppercase tracking-wider text-text-stone">
-          Session fingerprint
-        </p>
+        <p className="text-xs font-medium text-text-stone">Safety code</p>
         <p className="mt-1 font-mono text-sm text-accent-primary">
-          {fingerprint ?? "— pending key exchange —"}
+          {fingerprint ?? "Waiting for handshake…"}
         </p>
-        <p className="mt-1 font-mono text-[10px] leading-relaxed text-text-stone">
-          Verify this matches your contact&apos;s out-of-band.
+        <p className="mt-1 text-xs leading-relaxed text-text-stone">
+          Compare this with your friend in person or on a call. If it matches, nobody is listening in.
         </p>
       </div>
 
       <div className="mb-4">
-        <p className="font-mono text-[10px] uppercase tracking-wider text-text-stone">
-          Invite link
-        </p>
+        <p className="text-xs font-medium text-text-stone">Invite link</p>
         <button
           onClick={copy}
-          className="mt-1 flex w-full items-center gap-2 rounded-DEFAULT border border-border-ash bg-background-tertiary px-2 py-2 text-left transition-colors hover:border-accent-primary"
+          className="mt-1 flex w-full items-center gap-2 rounded-xl border border-border-ash bg-background-tertiary px-2.5 py-2 text-left transition-colors hover:border-accent-primary"
         >
           <span className="flex-1 truncate font-mono text-[10px] text-text-bone">
             {inviteToken ? inviteLink : "—"}
@@ -872,9 +1120,9 @@ function RoomInfoPanel() {
             <Copy size={14} className="text-text-bone" />
           )}
         </button>
-        <p className="mt-1.5 font-mono text-[10px] leading-relaxed text-text-stone">
-          This link is reusable — save the person as a contact to skip sharing it
-          next time.
+        <p className="mt-1.5 text-xs leading-relaxed text-text-stone">
+          The link works more than once. Save them as a contact and you won't
+          need it next time.
         </p>
       </div>
 
@@ -886,11 +1134,13 @@ function RoomInfoPanel() {
 
 // ─── Lobby (create / join) ──────────────────────────────────────────────────────
 
-function Lobby({ onClose }: { onClose: () => void }) {
+type LobbyTab = "create" | "group" | "join";
+
+function Lobby({ initialTab, onClose }: { initialTab: LobbyTab; onClose: () => void }) {
   const { startLiveRoom, startGroup, joinLiveRoom, connecting, error, clearError, leaveActive } =
     useVaultStore();
   const activeRoomId = useVaultStore((s) => s.activeRoomId);
-  const [tab, setTab] = useState<"create" | "group" | "join">("create");
+  const [tab, setTab] = useState<LobbyTab>(initialTab);
   const [token, setToken] = useState("");
   const [groupName, setGroupName] = useState("");
 
@@ -907,30 +1157,29 @@ function Lobby({ onClose }: { onClose: () => void }) {
   };
 
   const TABS: { id: typeof tab; label: string }[] = [
-    { id: "create", label: "1:1 room" },
+    { id: "create", label: "One-on-one" },
     { id: "group", label: "Group" },
     { id: "join", label: "Join" },
   ];
 
   return (
     <div
-      className="absolute inset-0 z-10 grid place-items-center bg-black/50 p-4 backdrop-blur-sm"
+      className="absolute inset-0 z-10 grid place-items-center scrim fade-in p-4"
       onClick={onClose}
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.96, y: 10 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={SPRING}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-2xl border border-border-ash bg-background-secondary p-6"
+        className="w-full max-w-md glass pop-in rounded-[28px] p-6"
       >
-        <div className="mb-1 flex items-center gap-2 font-display text-xl font-semibold text-accent-primary">
-          <Lock size={20} /> Secure Room
-        </div>
+        <h2 className="mb-1 font-display text-xl font-semibold text-text-parchment">New chat</h2>
         <p className="mb-5 text-sm text-text-bone">
-          Real end-to-end encrypted channel over the secure-workspace relay.
+          Every chat is end-to-end encrypted. Only the people you invite can read it.
         </p>
 
-        <div className="mb-5 inline-flex rounded-DEFAULT border border-border-ash p-0.5">
+        <div className="mb-5 inline-flex rounded-full border border-border-ash p-0.5">
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -939,8 +1188,8 @@ function Lobby({ onClose }: { onClose: () => void }) {
                 clearError();
               }}
               className={cn(
-                "rounded-sm px-4 py-1.5 text-sm font-medium transition-colors",
-                tab === t.id ? "bg-accent-primary text-text-parchment" : "text-text-bone",
+                "rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors",
+                tab === t.id ? "bg-accent-primary text-on-accent" : "text-text-bone hover:text-text-parchment",
               )}
             >
               {t.label}
@@ -950,47 +1199,47 @@ function Lobby({ onClose }: { onClose: () => void }) {
 
         {tab === "create" && (
           <p className="mb-4 text-sm leading-relaxed text-text-bone">
-            Creates a fresh 1:1 room and an invite link. Open the link in another
-            tab/device to complete the encrypted handshake.
+            You'll get an invite link to send to one person. When they open it,
+            your devices swap keys and the chat unlocks.
           </p>
         )}
 
         {tab === "group" && (
           <div className="mb-4">
-            <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-text-stone">
+            <label className="mb-1 block text-xs font-medium text-text-stone">
               Group name
             </label>
             <input
               value={groupName}
               onChange={(e) => setGroupName(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && groupName.trim() && submit()}
-              placeholder="e.g. Field Team"
-              className="w-full rounded-DEFAULT border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
+              placeholder="e.g. Weekend crew"
+              className="w-full rounded-xl border border-border-ash bg-background-tertiary px-3 py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
             />
-            <p className="mt-2 flex items-start gap-1.5 font-mono text-[10px] leading-relaxed text-text-stone">
-              <Users size={12} className="mt-0.5 flex-shrink-0" />
-              Creates a group room. Share its invite link with everyone you want in
-              — each message is encrypted for every member.
+            <p className="mt-2 text-xs leading-relaxed text-text-stone">
+              Share one link with everyone you want in. Each message is encrypted
+              separately for every member.
             </p>
           </div>
         )}
 
         {tab === "join" && (
           <div className="mb-4">
-            <label className="mb-1 block font-mono text-[10px] uppercase tracking-wider text-text-stone">
-              Invite link or token
+            <label className="mb-1 block text-xs font-medium text-text-stone">
+              Paste the invite link
             </label>
             <input
               value={token}
               onChange={(e) => setToken(e.target.value)}
-              placeholder="https://…/?vault=…  or  raw token"
-              className="w-full rounded-DEFAULT border border-border-ash bg-background-tertiary px-3 py-2 font-mono text-xs text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
+              autoFocus
+              placeholder="https://…/?vault=…"
+              className="w-full rounded-xl border border-border-ash bg-background-tertiary px-3 py-2 font-mono text-xs text-text-parchment placeholder:text-text-stone outline-none focus:border-accent-primary"
             />
           </div>
         )}
 
         {error && (
-          <p className="mb-4 rounded-DEFAULT border border-accent-terracotta/30 bg-accent-terracotta/10 px-3 py-2 text-xs text-accent-terracotta">
+          <p className="mb-4 rounded-xl border border-accent-terracotta/30 bg-accent-terracotta/10 px-3 py-2 text-xs text-accent-terracotta">
             {error}
           </p>
         )}
@@ -1004,7 +1253,7 @@ function Lobby({ onClose }: { onClose: () => void }) {
               }}
               className="flex items-center gap-1.5 text-xs text-text-bone hover:text-accent-primary"
             >
-              <LogOut size={14} /> Leave current room
+              <LogOut size={14} /> Leave this chat
             </button>
           ) : (
             <span />
@@ -1016,10 +1265,10 @@ function Lobby({ onClose }: { onClose: () => void }) {
               (tab === "group" && !groupName.trim())
             }
             onClick={submit}
-            className="flex items-center gap-2 rounded-DEFAULT bg-accent-primary px-5 py-2.5 text-sm font-medium text-text-parchment transition-colors hover:bg-accent-hover active:scale-[0.97] disabled:opacity-50"
+            className="flex items-center gap-2 rounded-full bg-accent-primary px-5 py-2.5 text-sm font-semibold text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
             {connecting && <Loader2 size={15} className="animate-spin" />}
-            {tab === "create" ? "Create & connect" : tab === "group" ? "Create group" : "Join room"}
+            {tab === "create" ? "Create chat" : tab === "group" ? "Create group" : "Join chat"}
           </button>
         </div>
       </motion.div>
@@ -1028,6 +1277,101 @@ function Lobby({ onClose }: { onClose: () => void }) {
 }
 
 // ─── Emoji & sticker picker ──────────────────────────────────────────────────────
+
+function EmojiGrid({ onPick, autoFocus }: { onPick: (emoji: string) => void; autoFocus?: boolean }) {
+  const [query, setQuery] = useState("");
+  const recent = getRecent();
+  const q = query.trim().toLowerCase().replace(/^:/, "");
+  const results = q ? SHORTCODES.filter(([n]) => n.includes(q)) : null;
+  const groupRefs = useRef<Record<string, HTMLDivElement | null>>({});
+
+  const pick = (e: string) => {
+    pushRecent(e);
+    onPick(e);
+  };
+  const cell =
+    "grid h-9 place-items-center rounded-lg text-xl transition-transform duration-150 hover:scale-125 hover:bg-background-tertiary";
+
+  return (
+    <div>
+      <div className="flex items-center gap-2 border-b border-border-ash px-3 py-2">
+        <Search size={14} className="text-text-stone" />
+        <input
+          autoFocus={autoFocus}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Search emoji"
+          className="min-w-0 flex-1 bg-transparent text-sm text-text-parchment placeholder:text-text-stone outline-none focus-visible:outline-none"
+        />
+      </div>
+      {!results && (
+        <div className="flex gap-0.5 border-b border-border-ash px-2 py-1">
+          {EMOJI_GROUPS.map((g) => (
+            <button
+              key={g.label}
+              title={g.label}
+              aria-label={g.label}
+              onClick={() => groupRefs.current[g.label]?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className="grid h-8 flex-1 place-items-center rounded-lg text-base opacity-70 transition hover:bg-background-tertiary hover:opacity-100"
+            >
+              {g.icon}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="custom-scrollbar max-h-64 overflow-y-auto p-2">
+        {results ? (
+          results.length ? (
+            <div className="grid grid-cols-8 gap-0.5">
+              {results.map(([name, e]) => (
+                <button key={name} title={`:${name}:`} onClick={() => pick(e)} className={cell}>
+                  {e}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="py-6 text-center text-sm text-text-stone">No emoji found</p>
+          )
+        ) : (
+          <div className="space-y-3">
+            {recent.length > 0 && (
+              <div>
+                <p className="mb-1 px-1 text-xs font-medium text-text-stone">Recently used</p>
+                <div className="grid grid-cols-8 gap-0.5">
+                  {recent.map((e) => (
+                    <button key={e} onClick={() => pick(e)} className={cell}>
+                      {e}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {EMOJI_GROUPS.map((g) => (
+              <div
+                key={g.label}
+                ref={(el) => {
+                  groupRefs.current[g.label] = el;
+                }}
+                className="scroll-mt-2"
+              >
+                <p className="mb-1 px-1 text-xs font-medium text-text-stone">{g.label}</p>
+                <div className="grid grid-cols-8 gap-0.5">
+                  {g.emoji.map((e) => (
+                    <button key={e} onClick={() => pick(e)} className={cell}>
+                      {e}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+const STICKERS = ["🎉", "🥳", "🔥", "❤️", "😂", "😎", "👍", "🙌", "🤝", "✨", "💯", "🙏", "😭", "😍", "🤔", "👀", "🚀", "💀", "🫶", "☕"];
 
 function EmojiStickerPicker({
   onPickEmoji,
@@ -1041,77 +1385,67 @@ function EmojiStickerPicker({
   const [tab, setTab] = useState<"emoji" | "stickers">("emoji");
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 8, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      transition={{ duration: 0.15 }}
-      className="absolute bottom-full left-3 right-3 z-20 mb-2 rounded-2xl border border-border-ash bg-background-secondary shadow-2xl md:left-4 md:right-auto md:w-80"
-    >
-      <div className="flex items-center justify-between border-b border-border-ash px-3 py-2">
-        <div className="inline-flex rounded-DEFAULT border border-border-ash p-0.5">
-          {(["emoji", "stickers"] as const).map((t) => (
-            <button
-              key={t}
-              onClick={() => setTab(t)}
-              className={cn(
-                "rounded-sm px-3 py-1 text-xs font-medium capitalize transition-colors",
-                tab === t ? "bg-accent-primary text-text-parchment" : "text-text-bone",
-              )}
-            >
-              {t}
-            </button>
-          ))}
-        </div>
-        <button
-          onClick={onClose}
-          className="font-mono text-[11px] text-text-stone transition-colors hover:text-accent-primary"
-        >
-          ✕
-        </button>
-      </div>
-
-      <div className="custom-scrollbar max-h-60 overflow-y-auto p-3">
-        {tab === "emoji" ? (
-          <div className="space-y-3">
-            {EMOJI_GROUPS.map((group) => (
-              <div key={group.label}>
-                <p className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-text-stone">
-                  {group.label}
-                </p>
-                <div className="grid grid-cols-8 gap-1">
-                  {group.emoji.map((e, i) => (
-                    <button
-                      key={`${e}-${i}`}
-                      onClick={() => onPickEmoji(e)}
-                      className="grid h-8 place-items-center rounded-DEFAULT text-lg transition-transform hover:scale-125 hover:bg-background-tertiary"
-                    >
-                      {e}
-                    </button>
-                  ))}
-                </div>
-              </div>
+    <>
+      <div className="fixed inset-0 z-10" onClick={onClose} />
+      <motion.div
+        initial={{ opacity: 0, y: 10, scale: 0.97 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={SPRING}
+        style={{ transformOrigin: "bottom left" }}
+        className="absolute bottom-full left-3 right-3 z-20 mb-2 overflow-hidden glass rounded-2xl md:left-4 md:right-auto md:w-[22rem]"
+      >
+        <div className="flex items-center justify-between border-b border-border-ash px-3 py-2">
+          <div className="inline-flex rounded-full bg-background-tertiary p-0.5">
+            {(["emoji", "stickers"] as const).map((t) => (
+              <button
+                key={t}
+                onClick={() => setTab(t)}
+                className={cn(
+                  "rounded-full px-3 py-1 text-xs font-medium transition-colors",
+                  tab === t ? "bg-accent-primary text-on-accent" : "text-text-bone hover:text-text-parchment",
+                )}
+              >
+                {t === "emoji" ? "Emoji" : "Stickers"}
+              </button>
             ))}
           </div>
+          <button
+            onClick={onClose}
+            aria-label="Close"
+            className="grid h-7 w-7 place-items-center rounded-full text-text-stone transition-colors hover:bg-background-tertiary hover:text-text-parchment"
+          >
+            <X size={14} />
+          </button>
+        </div>
+
+        {tab === "emoji" ? (
+          <EmojiGrid onPick={onPickEmoji} />
         ) : (
-          <div className="grid grid-cols-4 gap-2">
-            {STICKERS.map((stk, i) => (
+          <div className="custom-scrollbar grid max-h-72 grid-cols-4 gap-2 overflow-y-auto p-3">
+            {STICKERS.map((stk) => (
               <button
-                key={`${stk}-${i}`}
+                key={stk}
                 onClick={() => onPickSticker(stk)}
                 title="Send sticker"
-                className="grid aspect-square place-items-center rounded-xl border border-border-ash bg-background-tertiary text-3xl transition-transform hover:scale-105 hover:border-accent-primary active:scale-95"
+                className="grid aspect-square place-items-center rounded-2xl bg-background-tertiary text-4xl transition-transform hover:-rotate-6 hover:scale-105"
               >
                 {stk}
               </button>
             ))}
           </div>
         )}
-      </div>
-    </motion.div>
+      </motion.div>
+    </>
   );
 }
 
-// ─── Shared pieces ──────────────────────────────────────────────────────────────
+// ─── Composer ───────────────────────────────────────────────────────────────────
+
+const COMPOSER_TIPS = [
+  "Tip: type :fire or :heart to add an emoji",
+  "Tip: *bold*, _italic_, ~strike~ and `code` work here",
+  "Tip: Shift + Enter starts a new line",
+];
 
 function Composer({
   draft,
@@ -1120,6 +1454,8 @@ function Composer({
   onSendSticker,
   placeholderName,
   onType,
+  replyTo,
+  onCancelReply,
 }: {
   draft: string;
   setDraft: (v: string) => void;
@@ -1127,16 +1463,64 @@ function Composer({
   onSendSticker: (sticker: string) => void;
   placeholderName: string;
   onType?: () => void;
+  replyTo: ReplyRef | null;
+  onCancelReply: () => void;
 }) {
   const burnArmed = useVaultStore((st) => st.burnArmed);
   const toggleBurn = useVaultStore((st) => st.toggleBurn);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [caret, setCaret] = useState(0);
+  const [sel, setSel] = useState(0);
+  const [dismissed, setDismissed] = useState<string | null>(null);
+  const [tip] = useState(() => COMPOSER_TIPS[Math.floor(Math.random() * COMPOSER_TIPS.length)]);
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  // Grow with the text, up to the max-h cap.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [draft]);
+
+  // Choosing "Reply" puts the cursor straight into the composer.
+  useEffect(() => {
+    if (replyTo) ref.current?.focus();
+  }, [replyTo]);
+
+  // `:fir` right before the caret → shortcode suggestions.
+  const token = draft.slice(0, caret).match(/(?:^|\s):([a-z0-9_+-]{2,})$/i)?.[1] ?? null;
+  const suggestions = token && token !== dismissed ? searchShortcodes(token) : [];
+  useEffect(() => setSel(0), [token]);
+
+  /** Insert text at the caret (or replace the trailing `:token`). */
+  const insert = (text: string, replaceToken = false) => {
+    const el = ref.current;
+    const at = el?.selectionStart ?? draft.length;
+    const end = el?.selectionEnd ?? draft.length;
+    const start = replaceToken && token ? at - token.length - 1 : at;
+    const next = draft.slice(0, start) + text + draft.slice(end);
+    setDraft(next);
+    const pos = start + text.length;
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(pos, pos);
+      setCaret(pos);
+    });
+  };
+
+  const pickSuggestion = (emoji: string) => {
+    pushRecent(emoji);
+    insert(`${emoji} `, true);
+  };
+
+  const empty = !draft.trim();
 
   return (
     <div className="relative border-t border-border-ash p-3 md:p-4">
       {pickerOpen && (
         <EmojiStickerPicker
-          onPickEmoji={(e) => setDraft(draft + e)}
+          onPickEmoji={(e) => insert(e)}
           onPickSticker={(s) => {
             onSendSticker(s);
             setPickerOpen(false);
@@ -1144,178 +1528,621 @@ function Composer({
           onClose={() => setPickerOpen(false)}
         />
       )}
-      <div className="flex items-end gap-2 rounded-xl border border-border-ash bg-background-tertiary p-2 focus-within:border-accent-primary">
-        <button
-          onClick={toggleBurn}
-          title="Self-destruct message"
-          className={cn(
-            "grid h-9 w-9 flex-shrink-0 place-items-center rounded-DEFAULT transition-colors",
-            burnArmed
-              ? "bg-accent-primary/20 text-accent-primary"
-              : "text-text-stone hover:text-accent-primary",
-          )}
+
+      {suggestions.length > 0 && (
+        <motion.ul
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          role="listbox"
+          className="absolute bottom-full left-3 z-20 mb-2 w-64 overflow-hidden glass rounded-2xl p-1 md:left-4"
         >
-          <Flame size={18} strokeWidth={1.75} />
-        </button>
+          {suggestions.map(([name, emoji], i) => (
+            <li key={name} role="option" aria-selected={i === sel}>
+              <button
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  pickSuggestion(emoji);
+                }}
+                onMouseEnter={() => setSel(i)}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-xl px-2.5 py-1.5 text-left text-sm",
+                  i === sel ? "bg-accent-soft text-text-parchment" : "text-text-bone",
+                )}
+              >
+                <span className="text-xl">{emoji}</span>
+                <span className="truncate">:{name}:</span>
+              </button>
+            </li>
+          ))}
+          <li className="px-2.5 pb-1 pt-1.5 text-[11px] text-text-stone">↑↓ to choose · Enter or Tab to insert</li>
+        </motion.ul>
+      )}
+
+      <AnimatePresence initial={false}>
+        {replyTo && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.18, ease: "easeOut" }}
+            className="overflow-hidden"
+          >
+            <div className="mb-2 flex items-center gap-3 rounded-2xl bg-background-tertiary px-3 py-2">
+              <Reply size={16} className="flex-shrink-0 text-accent-primary" />
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold text-accent-primary">Replying to {replyTo.author}</p>
+                <p className="truncate text-sm text-text-bone">{snippetOf(replyTo.snippet)}</p>
+              </div>
+              <button
+                onClick={onCancelReply}
+                aria-label="Cancel reply"
+                className="grid h-7 w-7 flex-shrink-0 place-items-center rounded-full text-text-stone transition-colors hover:bg-background-secondary hover:text-text-parchment"
+              >
+                <X size={14} />
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <div
+        className={cn(
+          "flex items-end gap-1 rounded-3xl border bg-background-tertiary p-1.5 transition-colors focus-within:border-accent-primary",
+          burnArmed ? "border-accent-primary/60" : "border-border-ash",
+        )}
+      >
         <button
           onClick={() => setPickerOpen((p) => !p)}
           title="Emoji & stickers"
+          aria-label="Emoji & stickers"
           className={cn(
-            "grid h-9 w-9 flex-shrink-0 place-items-center rounded-DEFAULT transition-colors",
-            pickerOpen
-              ? "bg-accent-primary/20 text-accent-primary"
-              : "text-text-stone hover:text-accent-primary",
+            "grid h-9 w-9 flex-shrink-0 place-items-center rounded-full transition-colors",
+            pickerOpen ? "bg-accent-soft text-accent-primary" : "text-text-bone hover:text-accent-primary",
           )}
         >
-          <Smile size={18} strokeWidth={1.75} />
+          <Smile size={20} strokeWidth={1.75} />
         </button>
         <button
-          title="Attach a file (coming soon)"
-          className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-DEFAULT text-text-stone transition-colors hover:text-accent-primary"
+          onClick={toggleBurn}
+          title={burnArmed ? "Self-destruct on" : "Self-destruct after reading"}
+          aria-pressed={burnArmed}
+          className={cn(
+            "grid h-9 w-9 flex-shrink-0 place-items-center rounded-full transition-colors",
+            burnArmed ? "bg-accent-soft text-accent-primary" : "text-text-bone hover:text-accent-primary",
+          )}
         >
-          <Paperclip size={18} strokeWidth={1.75} />
+          <Flame size={19} strokeWidth={1.75} />
         </button>
         <textarea
+          ref={ref}
           value={draft}
           onChange={(e) => {
             setDraft(e.target.value);
+            setCaret(e.target.selectionStart);
+            setDismissed(null);
             onType?.();
           }}
+          onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onKeyDown={(e) => {
+            if (suggestions.length) {
+              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                const d = e.key === "ArrowDown" ? 1 : -1;
+                setSel((v) => (v + d + suggestions.length) % suggestions.length);
+                return;
+              }
+              if (e.key === "Enter" || e.key === "Tab") {
+                e.preventDefault();
+                pickSuggestion(suggestions[sel][1]);
+                return;
+              }
+              if (e.key === "Escape") {
+                // Close the list without triggering the Vault's panic exit.
+                e.preventDefault();
+                e.stopPropagation();
+                setDismissed(token);
+                return;
+              }
+            }
+            if (e.key === "Escape" && replyTo) {
+              e.preventDefault();
+              e.stopPropagation();
+              onCancelReply();
+              return;
+            }
             if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
               onSend();
             }
           }}
           rows={1}
-          placeholder={burnArmed ? "Burn-on-read message…" : `Message ${placeholderName}`}
-          className="max-h-32 flex-1 resize-none bg-transparent py-2 text-sm text-text-parchment placeholder:text-text-stone outline-none"
+          enterKeyHint="send"
+          placeholder={burnArmed ? "Disappears after reading" : `Message ${placeholderName}`}
+          className="max-h-32 min-w-0 flex-1 resize-none bg-transparent px-1 py-2 text-[15px] leading-snug text-text-parchment placeholder:text-text-stone outline-none focus-visible:outline-none"
         />
-        <button
-          onClick={onSend}
-          className="grid h-9 w-9 flex-shrink-0 place-items-center rounded-DEFAULT bg-accent-primary text-background-vault transition-colors hover:bg-accent-hover active:scale-95"
+        <motion.button
+          whileTap={{ scale: 0.85 }}
+          onClick={() => (empty ? onSendSticker("👍") : onSend())}
+          title={empty ? "Send a 👍" : "Send"}
+          aria-label={empty ? "Send a thumbs up" : "Send"}
+          className={cn(
+            "grid h-9 w-9 flex-shrink-0 place-items-center rounded-full transition-colors",
+            empty ? "text-xl hover:bg-background-secondary" : "bg-accent-primary text-on-accent hover:bg-accent-hover",
+          )}
         >
-          <Send size={16} strokeWidth={2} />
-        </button>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.span
+              key={empty ? "thumb" : "send"}
+              initial={{ scale: 0.5, opacity: 0, rotate: -30 }}
+              animate={{ scale: 1, opacity: 1, rotate: 0 }}
+              exit={{ scale: 0.5, opacity: 0 }}
+              transition={{ duration: 0.12 }}
+              className="grid place-items-center"
+            >
+              {empty ? "👍" : <Send size={16} strokeWidth={2.25} />}
+            </motion.span>
+          </AnimatePresence>
+        </motion.button>
       </div>
-      {burnArmed && (
-        <p className="mt-1.5 flex items-center gap-1 px-1 font-mono text-[10px] text-accent-primary">
-          <Flame size={11} /> This message will self-destruct 30s after being read.
-        </p>
-      )}
+      <p className="mt-1.5 hidden h-4 px-3 text-[11px] text-text-stone sm:block">
+        {burnArmed ? "Self-destruct is on: messages vanish 30s after they're read" : tip}
+      </p>
     </div>
   );
 }
+
+// ─── Message text: formatting, links, search highlight ─────────────────────────
+
+function Highlight({ text, query }: { text: string; query: string }) {
+  if (!query) return <>{text}</>;
+  const parts: React.ReactNode[] = [];
+  const lower = text.toLowerCase();
+  let i = 0;
+  for (let at = lower.indexOf(query); at !== -1; at = lower.indexOf(query, i)) {
+    if (at > i) parts.push(text.slice(i, at));
+    parts.push(
+      <mark key={at} className="rounded-sm bg-accent-ochre/80 px-0.5 text-on-accent">
+        {text.slice(at, at + query.length)}
+      </mark>,
+    );
+    i = at + query.length;
+  }
+  parts.push(text.slice(i));
+  return <>{parts}</>;
+}
+
+function RichText({ text, query, onAccent }: { text: string; query: string; onAccent: boolean }) {
+  return (
+    <>
+      {tokenize(text).map((seg, i) => {
+        const inner = <Highlight text={seg.value} query={query} />;
+        switch (seg.kind) {
+          case "bold":
+            return <strong key={i} className="font-semibold">{inner}</strong>;
+          case "italic":
+            return <em key={i}>{inner}</em>;
+          case "strike":
+            return <s key={i} className="opacity-80">{inner}</s>;
+          case "code":
+            return (
+              <code
+                key={i}
+                className={cn(
+                  "rounded px-1 py-px font-mono text-[13px]",
+                  onAccent ? "bg-black/10" : "bg-black/25",
+                )}
+              >
+                {inner}
+              </code>
+            );
+          case "link":
+            return (
+              <a
+                key={i}
+                href={seg.href}
+                target="_blank"
+                // noreferrer: never tell the destination where the click came from.
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="break-all underline decoration-1 underline-offset-2 hover:decoration-2"
+              >
+                {inner}
+              </a>
+            );
+          default:
+            return <Fragment key={i}>{inner}</Fragment>;
+        }
+      })}
+    </>
+  );
+}
+
+// ─── Message bubble ─────────────────────────────────────────────────────────────
+
+const isTouch = () => typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
 
 function Bubble({
   id,
   self,
   authorName,
-  body,
+  showAuthor,
+  text,
+  reply,
   ts,
   burnIn,
-  index,
+  continued,
+  lastInRun,
   reactions,
   delivered,
+  highlight,
+  flash,
   onReact,
+  onReply,
+  onJumpTo,
+  onDelete,
 }: {
   id: string;
   self: boolean;
   authorName: string;
-  body: string;
+  showAuthor: boolean;
+  text: string;
+  reply: ReplyRef | null;
   ts: number;
   burnIn: number | null;
-  index: number;
+  continued: boolean;
+  lastInRun: boolean;
   reactions?: Record<string, number>;
   delivered?: boolean;
-  onReact?: (emoji: string) => void;
+  highlight: string;
+  flash: boolean;
+  onReact: (emoji: string) => void;
+  onReply: () => void;
+  onJumpTo: (id: string) => void;
+  onDelete: () => void;
 }) {
-  const [picker, setPicker] = useState(false);
+  const [picker, setPicker] = useState<"quick" | "full" | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const [burst, setBurst] = useState(0);
+  const [copied, setCopied] = useState(false);
   const reactionEntries = Object.entries(reactions ?? {});
-  const jumbo = isJumboEmoji(body);
+  const jumbo = !reply && isJumboEmoji(text);
+  const onAccent = self && !jumbo;
+
+  // Swipe right to reply (touch). The reply arrow fades in as you pull.
+  const dragX = useMotionValue(0);
+  const arrowOpacity = useTransform(dragX, [0, 60], [0, 1]);
+  const pressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [touch] = useState(isTouch);
+
+  const react = (emoji: string) => {
+    onReact(emoji);
+    setPicker(null);
+    setSheet(false);
+  };
+  const copy = async () => {
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1200);
+    setSheet(false);
+  };
+
+  const actions = [
+    { label: "Reply", icon: Reply, run: () => { onReply(); setSheet(false); } },
+    { label: copied ? "Copied" : "Copy", icon: copied ? Check : Copy, run: copy },
+    { label: "Delete for me", icon: Trash2, run: () => { onDelete(); setSheet(false); }, danger: true },
+  ];
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, delay: Math.min(index * 0.04, 0.2) }}
-      onMouseLeave={() => setPicker(false)}
-      className={cn("group flex flex-col gap-1", self ? "items-end" : "items-start")}
+      data-msg={id}
+      initial={{ opacity: 0, y: 8, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={SPRING}
+      style={{ transformOrigin: self ? "bottom right" : "bottom left" }}
+      onMouseLeave={() => setPicker(null)}
+      className={cn(
+        "group relative flex flex-col rounded-2xl transition-colors duration-700",
+        self ? "items-end" : "items-start",
+        continued ? "mt-0.5" : "mt-4 first:mt-0",
+        flash && "bg-accent-soft",
+      )}
     >
-      <div className="flex items-baseline gap-2 px-1">
-        <span className="text-xs font-medium text-text-bone">{authorName}</span>
-        <span className="font-mono text-[10px] text-text-stone">{timeLabel(ts)}</span>
-      </div>
+      {!continued && !self && showAuthor && (
+        <span className="mb-1 px-3 text-xs font-medium text-text-bone">{authorName}</span>
+      )}
 
-      <div className={cn("relative flex items-center gap-2", self && "flex-row-reverse")}>
+      {touch && (
+        <motion.span
+          style={{ opacity: arrowOpacity }}
+          className="pointer-events-none absolute left-1 top-1/2 -translate-y-1/2 text-accent-primary"
+          aria-hidden
+        >
+          <Reply size={18} />
+        </motion.span>
+      )}
+
+      <motion.div
+        drag={touch ? "x" : false}
+        dragConstraints={{ left: 0, right: 0 }}
+        dragElastic={{ left: 0, right: 0.45 }}
+        dragSnapToOrigin
+        style={{ x: dragX }}
+        onDragEnd={(_, info) => {
+          if (info.offset.x > 60) onReply();
+        }}
+        onPointerDown={() => {
+          if (!touch) return;
+          pressTimer.current = setTimeout(() => setSheet(true), 450);
+        }}
+        onPointerUp={() => pressTimer.current && clearTimeout(pressTimer.current)}
+        onPointerCancel={() => pressTimer.current && clearTimeout(pressTimer.current)}
+        onDragStart={() => pressTimer.current && clearTimeout(pressTimer.current)}
+        className="relative flex max-w-[85%] items-center md:max-w-md"
+      >
         <div
+          onDoubleClick={() => {
+            onReact("❤️");
+            setBurst((b) => b + 1);
+          }}
+          onContextMenu={(e) => {
+            if (!touch) return;
+            e.preventDefault();
+          }}
+          title={timeLabel(ts)}
           className={cn(
+            "relative min-w-0 select-text",
             jumbo
-              ? "px-1 py-0.5 text-5xl leading-tight"
+              ? "px-1 text-5xl leading-tight"
               : cn(
-                  "max-w-md rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed",
-                  self
-                    ? "border-accent-primary/30 bg-accent-primary/10 text-text-parchment"
-                    : "border-border-ash bg-background-secondary text-text-parchment",
+                  "whitespace-pre-wrap break-words rounded-[1.25rem] px-3.5 py-2 text-[15px] leading-snug",
+                  self ? "bg-accent-primary text-on-accent" : "bg-text-parchment/10 text-text-parchment",
+                  lastInRun && (self ? "rounded-br-md" : "rounded-bl-md"),
                 ),
           )}
         >
-          {body}
-          {burnIn !== null && <BurnTimer id={id} seconds={burnIn} />}
+          {reply && (
+            <button
+              onClick={() => onJumpTo(reply.id)}
+              className={cn(
+                "mb-1.5 block w-full min-w-[8rem] rounded-xl px-2.5 py-1.5 text-left text-[13px] leading-snug transition-opacity hover:opacity-80",
+                self ? "bg-black/10" : "bg-background-tertiary",
+              )}
+            >
+              <span className={cn("block text-xs font-semibold", self ? "text-on-accent" : "text-accent-primary")}>
+                {reply.author}
+              </span>
+              <span className="line-clamp-2 opacity-80">{reply.snippet}</span>
+            </button>
+          )}
+          {jumbo ? text : <RichText text={text} query={highlight} onAccent={onAccent} />}
+          {burnIn !== null && <BurnTimer id={id} seconds={burnIn} onAccent={onAccent} />}
+          {burst > 0 && (
+            <motion.span
+              key={burst}
+              aria-hidden
+              initial={{ opacity: 1, scale: 0.4, y: 0 }}
+              animate={{ opacity: 0, scale: 1.8, y: -24 }}
+              transition={{ duration: 0.7, ease: "easeOut" }}
+              className="pointer-events-none absolute left-1/2 top-0 -translate-x-1/2 text-2xl"
+            >
+              ❤️
+            </motion.span>
+          )}
         </div>
 
-        {onReact && (
-          <div className="relative">
-            <button
-              onClick={() => setPicker((p) => !p)}
-              className="opacity-0 transition-opacity hover:text-accent-primary group-hover:opacity-100"
+        {/* Desktop hover toolbar: react · reply · copy · delete */}
+        {!touch && (
+          <div
+            className={cn(
+              "absolute top-1/2 z-10 -translate-y-1/2",
+              self ? "right-full mr-1.5" : "left-full ml-1.5",
+            )}
+          >
+            <div
+              className={cn(
+                "flex items-center gap-0.5 glass rounded-full p-0.5 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100",
+                picker && "opacity-100",
+              )}
             >
-              <SmilePlus size={15} className="text-text-stone hover:text-accent-primary" />
-            </button>
-            {picker && (
-              <div className="absolute bottom-full z-10 mb-1 flex gap-1 rounded-full border border-border-ash bg-background-secondary px-2 py-1 shadow-xl">
-                {REACTIONS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    onClick={() => {
-                      onReact(emoji);
-                      setPicker(false);
-                    }}
-                    className="text-base transition-transform hover:scale-125"
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
+              <ToolbarButton label="React" onClick={() => setPicker((p) => (p ? null : "quick"))}>
+                <SmilePlus size={15} />
+              </ToolbarButton>
+              {actions.map(({ label, icon: Icon, run, danger }) => (
+                <ToolbarButton key={label} label={label} onClick={run} danger={danger}>
+                  <Icon size={15} />
+                </ToolbarButton>
+              ))}
+            </div>
+            {picker === "quick" && (
+              <motion.div
+                initial={{ opacity: 0, y: 6, scale: 0.9 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={SPRING}
+                className={cn(
+                  "absolute bottom-full z-20 mb-1 flex items-center gap-0.5 glass rounded-full px-1.5 py-1",
+                  self ? "right-0" : "left-0",
+                )}
+              >
+                <ReactionRow onPick={react} onMore={() => setPicker("full")} />
+              </motion.div>
+            )}
+            {picker === "full" && (
+              <motion.div
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={cn(
+                  "absolute bottom-full z-20 mb-1 w-80 max-w-[80vw] overflow-hidden glass rounded-2xl",
+                  self ? "right-0" : "left-0",
+                )}
+              >
+                <EmojiGrid onPick={react} autoFocus />
+              </motion.div>
             )}
           </div>
         )}
-      </div>
+      </motion.div>
 
-      <div className={cn("flex items-center gap-2 px-1", self && "flex-row-reverse")}>
-        {reactionEntries.length > 0 && (
-          <div className="flex gap-1">
-            {reactionEntries.map(([emoji, count]) => (
-              <span
-                key={emoji}
-                className="flex items-center gap-0.5 rounded-full border border-border-ash bg-background-tertiary px-1.5 py-0.5 text-[11px]"
-              >
-                {emoji} <span className="font-mono text-[9px] text-text-bone">{count}</span>
-              </span>
-            ))}
-          </div>
+      {(reactionEntries.length > 0 || (self && delivered !== undefined)) && (
+        <div className={cn("mt-1 flex items-center gap-2 px-1", self && "flex-row-reverse")}>
+          {reactionEntries.length > 0 && (
+            <div className="flex flex-wrap gap-1">
+              {reactionEntries.map(([emoji, count]) => (
+                <motion.button
+                  key={emoji}
+                  initial={{ scale: 0.6 }}
+                  animate={{ scale: 1 }}
+                  transition={SPRING}
+                  onClick={() => onReact(emoji)}
+                  title={`React ${emoji}`}
+                  className="flex items-center gap-1 rounded-full border border-border-ash bg-background-tertiary px-2 py-0.5 text-sm transition-colors hover:border-accent-primary"
+                >
+                  {emoji}
+                  {count > 1 && (
+                    <motion.span
+                      key={count}
+                      initial={{ y: -4, opacity: 0 }}
+                      animate={{ y: 0, opacity: 1 }}
+                      className="text-[11px] tabular-nums text-text-bone"
+                    >
+                      {count}
+                    </motion.span>
+                  )}
+                </motion.button>
+              ))}
+            </div>
+          )}
+          {self && delivered !== undefined && (
+            <span
+              className={cn("flex items-center gap-1 text-[11px]", delivered ? "text-accent-primary" : "text-text-stone")}
+              title={delivered ? "Delivered" : "Sent"}
+            >
+              {delivered ? <CheckCheck size={13} /> : <Check size={13} />}
+              <span className="opacity-0 transition-opacity group-hover:opacity-100">{timeLabel(ts)}</span>
+            </span>
+          )}
+        </div>
+      )}
+
+      {/* Touch overlays render in a portal so later messages can never paint over them. */}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <>
+      {/* Touch: long-press sheet with reactions + actions (WhatsApp / iMessage style). */}
+          <AnimatePresence>
+            {sheet && (
+              <>
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  onClick={() => setSheet(false)}
+                  className="fixed inset-0 z-[90] scrim fade-in"
+                />
+                <motion.div
+                  initial={{ y: "100%" }}
+                  animate={{ y: 0 }}
+                  exit={{ y: "100%" }}
+                  transition={SPRING}
+                  className="glass glass-thick fixed inset-x-0 bottom-0 z-[91] rounded-t-[28px] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3"
+                >
+                  <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-border-ash" />
+                  <p className="mb-3 line-clamp-2 px-1 text-sm text-text-bone">{text}</p>
+                  <div className="mb-3 flex justify-between rounded-full bg-background-tertiary px-2 py-1.5">
+                    <ReactionRow onPick={react} onMore={() => { setSheet(false); setPicker("full"); }} big />
+                  </div>
+                  <div className="overflow-hidden rounded-2xl bg-background-tertiary">
+                    {actions.map(({ label, icon: Icon, run, danger }) => (
+                      <button
+                        key={label}
+                        onClick={run}
+                        className={cn(
+                          "flex w-full items-center justify-between border-b border-border-ash px-4 py-3.5 text-[15px] last:border-0 active:bg-background-secondary",
+                          danger ? "text-accent-terracotta" : "text-text-parchment",
+                        )}
+                      >
+                        {label} <Icon size={18} />
+                      </button>
+                    ))}
+                  </div>
+                </motion.div>
+              </>
+            )}
+          </AnimatePresence>
+    
+          {touch && picker === "full" && (
+            <>
+              <div className="fixed inset-0 z-[90] scrim fade-in" onClick={() => setPicker(null)} />
+              <div className="glass glass-thick fixed inset-x-3 bottom-3 z-[91] overflow-hidden rounded-[24px]">
+                <EmojiGrid onPick={react} />
+              </div>
+            </>
+          )}
+          </>,
+          document.body,
         )}
-        {self && delivered !== undefined && (
-          <span className="font-mono text-[9px] text-text-stone">
-            {delivered ? "delivered" : "sent"}
-          </span>
-        )}
-      </div>
     </motion.div>
   );
 }
 
-function BurnTimer({ id, seconds }: { id: string; seconds: number }) {
+function ToolbarButton({
+  label,
+  onClick,
+  danger,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={cn(
+        "grid h-7 w-7 place-items-center rounded-full text-text-bone transition-colors hover:bg-background-tertiary",
+        danger ? "hover:text-accent-terracotta" : "hover:text-accent-primary",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function ReactionRow({ onPick, onMore, big }: { onPick: (e: string) => void; onMore: () => void; big?: boolean }) {
+  return (
+    <>
+      {REACTIONS.map((emoji, i) => (
+        <motion.button
+          key={emoji}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: i * 0.02 }}
+          onClick={() => onPick(emoji)}
+          className={cn(
+            "grid place-items-center rounded-full transition-transform hover:-translate-y-0.5 hover:scale-125",
+            big ? "h-10 w-10 text-2xl" : "h-8 w-8 text-xl",
+          )}
+        >
+          {emoji}
+        </motion.button>
+      ))}
+      <button
+        onClick={onMore}
+        aria-label="More reactions"
+        className={cn(
+          "grid place-items-center rounded-full text-text-bone transition-colors hover:bg-background-tertiary hover:text-accent-primary",
+          big ? "h-10 w-10" : "h-8 w-8",
+        )}
+      >
+        <Plus size={16} />
+      </button>
+    </>
+  );
+}
+
+function BurnTimer({ id, seconds, onAccent }: { id: string; seconds: number; onAccent: boolean }) {
   const expireMessage = useVaultStore((st) => st.expireMessage);
   const [left, setLeft] = useState(seconds);
 
@@ -1329,8 +2156,13 @@ function BurnTimer({ id, seconds }: { id: string; seconds: number }) {
   }, [left, id, expireMessage]);
 
   return (
-    <span className="mt-1.5 flex items-center gap-1 font-mono text-[10px] text-accent-primary">
-      <Flame size={11} /> burns in {left}s
+    <span
+      className={cn(
+        "mt-1 flex items-center gap-1 text-[11px] tabular-nums",
+        onAccent ? "text-on-accent/80" : "text-accent-primary",
+      )}
+    >
+      <Flame size={11} /> gone in {left}s
     </span>
   );
 }

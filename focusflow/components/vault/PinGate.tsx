@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
-import { Lock, ShieldCheck, Delete } from "lucide-react";
+import { Lock, Delete } from "lucide-react";
 import { useSettingsStore } from "@/store/useSettingsStore";
 import {
   hashPIN,
@@ -11,6 +11,7 @@ import {
   bufferToBase64,
 } from "@/lib/vault/crypto";
 import { cn } from "@/lib/cn";
+import { SPRING } from "@/lib/motion";
 
 const SS_KEY = "ff_vault_pin"; // sessionStorage: { salt, hash } — cleared on tab close
 const PIN_LEN = 4;
@@ -34,6 +35,7 @@ export function PinGate({ children }: { children: React.ReactNode }) {
   const [entry, setEntry] = useState("");
   const [firstPin, setFirstPin] = useState("");
   const [error, setError] = useState("");
+  const [shake, setShake] = useState(0);
   const initialized = useRef(false);
 
   useEffect(() => {
@@ -58,7 +60,7 @@ export function PinGate({ children }: { children: React.ReactNode }) {
     }
     if (phase === "confirm") {
       if (pin !== firstPin) {
-        setError("PINs didn't match. Try again.");
+        setError("Those didn't match. Try again");
         setFirstPin("");
         setEntry("");
         setPhase("set");
@@ -77,7 +79,8 @@ export function PinGate({ children }: { children: React.ReactNode }) {
     if (hash === stored.hash) {
       setUnlocked(true);
     } else {
-      setError("Incorrect PIN.");
+      setError("Wrong PIN. Try again.");
+      setShake((n) => n + 1);
       setEntry("");
     }
   };
@@ -119,42 +122,49 @@ export function PinGate({ children }: { children: React.ReactNode }) {
   if (unlocked) return <>{children}</>;
 
   const title =
-    phase === "set" ? "Set a Vault PIN" : phase === "confirm" ? "Confirm your PIN" : "Vault locked";
+    phase === "set" ? "Choose a PIN" : phase === "confirm" ? "Confirm your PIN" : "Enter your PIN";
   const subtitle =
     phase === "set"
-      ? "Choose a 4-digit PIN for this session."
+      ? "4 digits. It only lasts until you close this tab."
       : phase === "confirm"
         ? "Enter it once more to confirm."
-        : "Enter your PIN to continue.";
+        : "Enter your PIN to open your chats.";
 
   return (
-    <div className="flex h-full flex-col items-center justify-center bg-background-vault px-6 text-text-parchment">
+    <div className="flex h-full flex-col items-center justify-center px-6 text-text-parchment">
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-xs text-center"
+        className="glass w-full max-w-xs rounded-[36px] px-6 py-9 text-center"
       >
-        <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-accent-primary/15 text-accent-primary ring-1 ring-accent-primary/30">
-          <Lock size={26} strokeWidth={1.75} />
+        <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-accent-soft text-accent-primary">
+          <Lock size={24} strokeWidth={2} />
         </div>
         <h1 className="font-display text-2xl font-semibold text-text-parchment">{title}</h1>
         <p className="mt-1 text-sm text-text-bone">{subtitle}</p>
 
-        <div className="my-7 flex justify-center gap-3">
+        <motion.div
+          key={shake}
+          animate={shake ? { x: [0, -10, 10, -6, 6, 0] } : undefined}
+          transition={{ type: "tween", duration: 0.4, ease: "easeInOut" }}
+          className="my-7 flex justify-center gap-4"
+        >
           {Array.from({ length: PIN_LEN }).map((_, i) => (
-            <span
+            <motion.span
               key={i}
+              animate={{ scale: i < entry.length ? 1.15 : 1 }}
+              transition={SPRING}
               className={cn(
-                "h-3.5 w-3.5 rounded-full border transition-colors",
+                "h-3.5 w-3.5 rounded-full border-2 transition-colors",
                 i < entry.length ? "border-accent-primary bg-accent-primary" : "border-border-ash",
               )}
             />
           ))}
-        </div>
+        </motion.div>
 
         {error && <p className="mb-4 text-sm text-accent-terracotta">{error}</p>}
 
-        <div className="mx-auto grid max-w-[240px] grid-cols-3 gap-2">
+        <div className="mx-auto grid max-w-[252px] grid-cols-3 gap-3">
           {["1", "2", "3", "4", "5", "6", "7", "8", "9"].map((d) => (
             <Key key={d} onClick={() => press(d)}>{d}</Key>
           ))}
@@ -165,12 +175,8 @@ export function PinGate({ children }: { children: React.ReactNode }) {
           </Key>
         </div>
 
-        <p className="mt-5 font-mono text-[10px] text-text-stone">
-          Tip: type your PIN on the keyboard · Backspace to delete
-        </p>
-
-        <p className="mt-3 flex items-center justify-center gap-1.5 font-mono text-[10px] text-text-stone">
-          <ShieldCheck size={12} className="text-accent-sage" /> PIN is PBKDF2-hashed · session-only
+        <p className="mt-6 text-xs text-text-stone">
+          You can also type it on your keyboard
         </p>
       </motion.div>
     </div>
@@ -182,7 +188,7 @@ function Key({ children, onClick, ...rest }: React.ButtonHTMLAttributes<HTMLButt
     <button
       onClick={onClick}
       {...rest}
-      className="grid h-14 place-items-center rounded-DEFAULT border border-border-ash bg-background-tertiary font-display text-xl text-text-parchment transition-colors hover:border-accent-primary hover:text-accent-primary active:scale-95"
+      className="grid h-16 place-items-center rounded-full bg-background-tertiary text-2xl font-medium tabular-nums text-text-parchment transition hover:bg-accent-soft hover:text-accent-primary"
     >
       {children}
     </button>

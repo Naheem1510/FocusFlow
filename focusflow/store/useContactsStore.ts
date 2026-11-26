@@ -48,6 +48,8 @@ interface ContactsState {
   }) => SavedContact;
   renameContact: (id: string, name: string) => void;
   removeContact: (id: string) => void;
+  /** Reinserts a removed contact — powers the Undo toast. */
+  restoreContact: (contact: SavedContact) => void;
   /** Stamps when we last reconnected — used to sort most-recent first. */
   markConnected: (token: string) => void;
   /** Records the peer's identity for a room so we can reach them offline. */
@@ -98,6 +100,11 @@ export const useContactsStore = create<ContactsState>()(
 
       removeContact: (id) =>
         set((s) => ({ contacts: s.contacts.filter((c) => c.id !== id) })),
+
+      restoreContact: (contact) =>
+        set((s) =>
+          s.contacts.some((c) => c.id === contact.id) ? s : { contacts: [...s.contacts, contact] },
+        ),
 
       markConnected: (token) =>
         set((s) => ({

@@ -1,0 +1,732 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-26T09:36:35.793Z",
+  "title": "Design System: FocusFlow",
+  "extensions": {
+    "colorMeta": {
+      "persimmon": {
+        "role": "primary",
+        "displayName": "Persimmon",
+        "canonical": "rgb(var(--accent)) in dark (default preset)",
+        "tonalRamp": [
+          "oklch(15% 0.191 37.5)",
+          "oklch(26% 0.191 37.5)",
+          "oklch(37% 0.191 37.5)",
+          "oklch(48% 0.191 37.5)",
+          "oklch(60% 0.191 37.5)",
+          "oklch(71% 0.191 37.5)",
+          "oklch(83% 0.191 37.5)",
+          "oklch(95% 0.191 37.5)"
+        ]
+      },
+      "persimmon-hover": {
+        "role": "primary",
+        "displayName": "Persimmon Hover",
+        "canonical": "rgb(var(--accent-hover)) in dark",
+        "tonalRamp": [
+          "oklch(15% 0.156 38.1)",
+          "oklch(26% 0.156 38.1)",
+          "oklch(37% 0.156 38.1)",
+          "oklch(48% 0.156 38.1)",
+          "oklch(60% 0.156 38.1)",
+          "oklch(71% 0.156 38.1)",
+          "oklch(83% 0.156 38.1)",
+          "oklch(95% 0.156 38.1)"
+        ]
+      },
+      "persimmon-light": {
+        "role": "primary",
+        "displayName": "Persimmon (Light)",
+        "canonical": "rgb(var(--accent)) in light",
+        "tonalRamp": [
+          "oklch(15% 0.189 36.2)",
+          "oklch(26% 0.189 36.2)",
+          "oklch(37% 0.189 36.2)",
+          "oklch(48% 0.189 36.2)",
+          "oklch(60% 0.189 36.2)",
+          "oklch(71% 0.189 36.2)",
+          "oklch(83% 0.189 36.2)",
+          "oklch(95% 0.189 36.2)"
+        ]
+      },
+      "persimmon-light-hover": {
+        "role": "primary",
+        "displayName": "Persimmon Hover (Light)",
+        "canonical": "rgb(var(--accent-hover)) in light",
+        "tonalRamp": [
+          "oklch(15% 0.177 35.6)",
+          "oklch(26% 0.177 35.6)",
+          "oklch(37% 0.177 35.6)",
+          "oklch(48% 0.177 35.6)",
+          "oklch(60% 0.177 35.6)",
+          "oklch(71% 0.177 35.6)",
+          "oklch(83% 0.177 35.6)",
+          "oklch(95% 0.177 35.6)"
+        ]
+      },
+      "on-accent": {
+        "role": "primary",
+        "displayName": "On Accent",
+        "canonical": "rgb(var(--on-accent)) in dark",
+        "tonalRamp": [
+          "oklch(15% 0.030 45.3)",
+          "oklch(26% 0.030 45.3)",
+          "oklch(37% 0.030 45.3)",
+          "oklch(48% 0.030 45.3)",
+          "oklch(60% 0.030 45.3)",
+          "oklch(71% 0.030 45.3)",
+          "oklch(83% 0.030 45.3)",
+          "oklch(95% 0.030 45.3)"
+        ]
+      },
+      "on-accent-light": {
+        "role": "primary",
+        "displayName": "On Accent (Light)",
+        "canonical": "rgb(var(--on-accent)) in light",
+        "tonalRamp": [
+          "oklch(15% 0.000 89.9)",
+          "oklch(26% 0.000 89.9)",
+          "oklch(37% 0.000 89.9)",
+          "oklch(48% 0.000 89.9)",
+          "oklch(60% 0.000 89.9)",
+          "oklch(71% 0.000 89.9)",
+          "oklch(83% 0.000 89.9)",
+          "oklch(95% 0.000 89.9)"
+        ]
+      },
+      "vault-teal": {
+        "role": "secondary",
+        "displayName": "Vault Teal",
+        "canonical": "rgb(var(--accent)) under [data-vault]",
+        "tonalRamp": [
+          "oklch(15% 0.113 206.8)",
+          "oklch(26% 0.113 206.8)",
+          "oklch(37% 0.113 206.8)",
+          "oklch(48% 0.113 206.8)",
+          "oklch(60% 0.113 206.8)",
+          "oklch(71% 0.113 206.8)",
+          "oklch(83% 0.113 206.8)",
+          "oklch(95% 0.113 206.8)"
+        ]
+      },
+      "vault-teal-light": {
+        "role": "secondary",
+        "displayName": "Vault Teal (Light)",
+        "canonical": "rgb(var(--accent)) under light [data-vault]",
+        "tonalRamp": [
+          "oklch(15% 0.090 208.0)",
+          "oklch(26% 0.090 208.0)",
+          "oklch(37% 0.090 208.0)",
+          "oklch(48% 0.090 208.0)",
+          "oklch(60% 0.090 208.0)",
+          "oklch(71% 0.090 208.0)",
+          "oklch(83% 0.090 208.0)",
+          "oklch(95% 0.090 208.0)"
+        ]
+      },
+      "dusk-ground": {
+        "role": "neutral",
+        "displayName": "Dusk Ground",
+        "canonical": "rgb(var(--bg)) / --wp-base in dark",
+        "tonalRamp": [
+          "oklch(15% 0.043 283.2)",
+          "oklch(26% 0.043 283.2)",
+          "oklch(37% 0.043 283.2)",
+          "oklch(48% 0.043 283.2)",
+          "oklch(60% 0.043 283.2)",
+          "oklch(71% 0.043 283.2)",
+          "oklch(83% 0.043 283.2)",
+          "oklch(95% 0.043 283.2)"
+        ]
+      },
+      "dawn-ground": {
+        "role": "neutral",
+        "displayName": "Dawn Ground",
+        "canonical": "rgb(var(--bg)) in light",
+        "tonalRamp": [
+          "oklch(15% 0.008 357.8)",
+          "oklch(26% 0.008 357.8)",
+          "oklch(37% 0.008 357.8)",
+          "oklch(48% 0.008 357.8)",
+          "oklch(60% 0.008 357.8)",
+          "oklch(71% 0.008 357.8)",
+          "oklch(83% 0.008 357.8)",
+          "oklch(95% 0.008 357.8)"
+        ]
+      },
+      "label": {
+        "role": "neutral",
+        "displayName": "Label",
+        "canonical": "rgb(var(--label)) in dark",
+        "tonalRamp": [
+          "oklch(15% 0.009 314.8)",
+          "oklch(26% 0.009 314.8)",
+          "oklch(37% 0.009 314.8)",
+          "oklch(48% 0.009 314.8)",
+          "oklch(60% 0.009 314.8)",
+          "oklch(71% 0.009 314.8)",
+          "oklch(83% 0.009 314.8)",
+          "oklch(95% 0.009 314.8)"
+        ]
+      },
+      "label-secondary": {
+        "role": "neutral",
+        "displayName": "Label Secondary",
+        "canonical": "rgb(var(--label-2) / var(--label-2-a))",
+        "tonalRamp": [
+          "oklch(15% 0.022 302.9)",
+          "oklch(26% 0.022 302.9)",
+          "oklch(37% 0.022 302.9)",
+          "oklch(48% 0.022 302.9)",
+          "oklch(60% 0.022 302.9)",
+          "oklch(71% 0.022 302.9)",
+          "oklch(83% 0.022 302.9)",
+          "oklch(95% 0.022 302.9)"
+        ]
+      },
+      "label-tertiary": {
+        "role": "neutral",
+        "displayName": "Label Tertiary",
+        "canonical": "rgb(var(--label-3) / var(--label-3-a))",
+        "tonalRamp": [
+          "oklch(15% 0.022 302.9)",
+          "oklch(26% 0.022 302.9)",
+          "oklch(37% 0.022 302.9)",
+          "oklch(48% 0.022 302.9)",
+          "oklch(60% 0.022 302.9)",
+          "oklch(71% 0.022 302.9)",
+          "oklch(83% 0.022 302.9)",
+          "oklch(95% 0.022 302.9)"
+        ]
+      },
+      "label-light": {
+        "role": "neutral",
+        "displayName": "Label (Light)",
+        "canonical": "rgb(var(--label)) in light",
+        "tonalRamp": [
+          "oklch(15% 0.033 306.7)",
+          "oklch(26% 0.033 306.7)",
+          "oklch(37% 0.033 306.7)",
+          "oklch(48% 0.033 306.7)",
+          "oklch(60% 0.033 306.7)",
+          "oklch(71% 0.033 306.7)",
+          "oklch(83% 0.033 306.7)",
+          "oklch(95% 0.033 306.7)"
+        ]
+      },
+      "glass-dusk": {
+        "role": "neutral",
+        "displayName": "Glass Dusk",
+        "canonical": "rgb(var(--glass) / var(--glass-a)) in dark",
+        "tonalRamp": [
+          "oklch(15% 0.065 289.1)",
+          "oklch(26% 0.065 289.1)",
+          "oklch(37% 0.065 289.1)",
+          "oklch(48% 0.065 289.1)",
+          "oklch(60% 0.065 289.1)",
+          "oklch(71% 0.065 289.1)",
+          "oklch(83% 0.065 289.1)",
+          "oklch(95% 0.065 289.1)"
+        ]
+      },
+      "glass-dawn": {
+        "role": "neutral",
+        "displayName": "Glass Dawn",
+        "canonical": "rgb(var(--glass) / var(--glass-a)) in light",
+        "tonalRamp": [
+          "oklch(15% 0.000 89.9)",
+          "oklch(26% 0.000 89.9)",
+          "oklch(37% 0.000 89.9)",
+          "oklch(48% 0.000 89.9)",
+          "oklch(60% 0.000 89.9)",
+          "oklch(71% 0.000 89.9)",
+          "oklch(83% 0.000 89.9)",
+          "oklch(95% 0.000 89.9)"
+        ]
+      },
+      "sheet-dusk": {
+        "role": "neutral",
+        "displayName": "Sheet Dusk",
+        "canonical": "rgb(var(--sheet) / var(--sheet-a)) in dark",
+        "tonalRamp": [
+          "oklch(15% 0.055 287.9)",
+          "oklch(26% 0.055 287.9)",
+          "oklch(37% 0.055 287.9)",
+          "oklch(48% 0.055 287.9)",
+          "oklch(60% 0.055 287.9)",
+          "oklch(71% 0.055 287.9)",
+          "oklch(83% 0.055 287.9)",
+          "oklch(95% 0.055 287.9)"
+        ]
+      },
+      "sheet-dawn": {
+        "role": "neutral",
+        "displayName": "Sheet Dawn",
+        "canonical": "rgb(var(--sheet) / var(--sheet-a)) in light",
+        "tonalRamp": [
+          "oklch(15% 0.000 89.9)",
+          "oklch(26% 0.000 89.9)",
+          "oklch(37% 0.000 89.9)",
+          "oklch(48% 0.000 89.9)",
+          "oklch(60% 0.000 89.9)",
+          "oklch(71% 0.000 89.9)",
+          "oklch(83% 0.000 89.9)",
+          "oklch(95% 0.000 89.9)"
+        ]
+      },
+      "fill": {
+        "role": "neutral",
+        "displayName": "Fill",
+        "canonical": "rgb(var(--fill) / var(--fill-a))",
+        "tonalRamp": [
+          "oklch(15% 0.000 89.9)",
+          "oklch(26% 0.000 89.9)",
+          "oklch(37% 0.000 89.9)",
+          "oklch(48% 0.000 89.9)",
+          "oklch(60% 0.000 89.9)",
+          "oklch(71% 0.000 89.9)",
+          "oklch(83% 0.000 89.9)",
+          "oklch(95% 0.000 89.9)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "rgb(var(--hairline) / var(--hairline-a))",
+        "tonalRamp": [
+          "oklch(15% 0.000 89.9)",
+          "oklch(26% 0.000 89.9)",
+          "oklch(37% 0.000 89.9)",
+          "oklch(48% 0.000 89.9)",
+          "oklch(60% 0.000 89.9)",
+          "oklch(71% 0.000 89.9)",
+          "oklch(83% 0.000 89.9)",
+          "oklch(95% 0.000 89.9)"
+        ]
+      },
+      "danger": {
+        "role": "status",
+        "displayName": "Danger",
+        "canonical": "rgb(var(--danger)); light 214 58 47",
+        "tonalRamp": [
+          "oklch(15% 0.184 27.3)",
+          "oklch(26% 0.184 27.3)",
+          "oklch(37% 0.184 27.3)",
+          "oklch(48% 0.184 27.3)",
+          "oklch(60% 0.184 27.3)",
+          "oklch(71% 0.184 27.3)",
+          "oklch(83% 0.184 27.3)",
+          "oklch(95% 0.184 27.3)"
+        ]
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Success",
+        "canonical": "rgb(var(--success)); light 30 138 79",
+        "tonalRamp": [
+          "oklch(15% 0.157 156.4)",
+          "oklch(26% 0.157 156.4)",
+          "oklch(37% 0.157 156.4)",
+          "oklch(48% 0.157 156.4)",
+          "oklch(60% 0.157 156.4)",
+          "oklch(71% 0.157 156.4)",
+          "oklch(83% 0.157 156.4)",
+          "oklch(95% 0.157 156.4)"
+        ]
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Warning",
+        "canonical": "rgb(var(--warning)); light 168 106 0",
+        "tonalRamp": [
+          "oklch(15% 0.150 83.3)",
+          "oklch(26% 0.150 83.3)",
+          "oklch(37% 0.150 83.3)",
+          "oklch(48% 0.150 83.3)",
+          "oklch(60% 0.150 83.3)",
+          "oklch(71% 0.150 83.3)",
+          "oklch(83% 0.150 83.3)",
+          "oklch(95% 0.150 83.3)"
+        ]
+      },
+      "wallpaper-indigo": {
+        "role": "wallpaper",
+        "displayName": "Indigo",
+        "canonical": "--wp-1 dark",
+        "tonalRamp": [
+          "oklch(15% 0.145 282.4)",
+          "oklch(26% 0.145 282.4)",
+          "oklch(37% 0.145 282.4)",
+          "oklch(48% 0.145 282.4)",
+          "oklch(60% 0.145 282.4)",
+          "oklch(71% 0.145 282.4)",
+          "oklch(83% 0.145 282.4)",
+          "oklch(95% 0.145 282.4)"
+        ]
+      },
+      "wallpaper-plum": {
+        "role": "wallpaper",
+        "displayName": "Plum",
+        "canonical": "--wp-2 dark",
+        "tonalRamp": [
+          "oklch(15% 0.122 341.4)",
+          "oklch(26% 0.122 341.4)",
+          "oklch(37% 0.122 341.4)",
+          "oklch(48% 0.122 341.4)",
+          "oklch(60% 0.122 341.4)",
+          "oklch(71% 0.122 341.4)",
+          "oklch(83% 0.122 341.4)",
+          "oklch(95% 0.122 341.4)"
+        ]
+      },
+      "wallpaper-ember": {
+        "role": "wallpaper",
+        "displayName": "Ember",
+        "canonical": "--wp-3 dark",
+        "tonalRamp": [
+          "oklch(15% 0.192 37.1)",
+          "oklch(26% 0.192 37.1)",
+          "oklch(37% 0.192 37.1)",
+          "oklch(48% 0.192 37.1)",
+          "oklch(60% 0.192 37.1)",
+          "oklch(71% 0.192 37.1)",
+          "oklch(83% 0.192 37.1)",
+          "oklch(95% 0.192 37.1)"
+        ]
+      },
+      "wallpaper-apricot": {
+        "role": "wallpaper",
+        "displayName": "Apricot",
+        "canonical": "--wp-4 dark",
+        "tonalRamp": [
+          "oklch(15% 0.118 54.0)",
+          "oklch(26% 0.118 54.0)",
+          "oklch(37% 0.118 54.0)",
+          "oklch(48% 0.118 54.0)",
+          "oklch(60% 0.118 54.0)",
+          "oklch(71% 0.118 54.0)",
+          "oklch(83% 0.118 54.0)",
+          "oklch(95% 0.118 54.0)"
+        ]
+      },
+      "wallpaper-sky": {
+        "role": "wallpaper",
+        "displayName": "Sky",
+        "canonical": "--wp-1 light",
+        "tonalRamp": [
+          "oklch(15% 0.057 266.6)",
+          "oklch(26% 0.057 266.6)",
+          "oklch(37% 0.057 266.6)",
+          "oklch(48% 0.057 266.6)",
+          "oklch(60% 0.057 266.6)",
+          "oklch(71% 0.057 266.6)",
+          "oklch(83% 0.057 266.6)",
+          "oklch(95% 0.057 266.6)"
+        ]
+      },
+      "wallpaper-rose": {
+        "role": "wallpaper",
+        "displayName": "Rose",
+        "canonical": "--wp-2 light",
+        "tonalRamp": [
+          "oklch(15% 0.060 354.4)",
+          "oklch(26% 0.060 354.4)",
+          "oklch(37% 0.060 354.4)",
+          "oklch(48% 0.060 354.4)",
+          "oklch(60% 0.060 354.4)",
+          "oklch(71% 0.060 354.4)",
+          "oklch(83% 0.060 354.4)",
+          "oklch(95% 0.060 354.4)"
+        ]
+      },
+      "wallpaper-peach": {
+        "role": "wallpaper",
+        "displayName": "Peach",
+        "canonical": "--wp-3 light",
+        "tonalRamp": [
+          "oklch(15% 0.088 52.7)",
+          "oklch(26% 0.088 52.7)",
+          "oklch(37% 0.088 52.7)",
+          "oklch(48% 0.088 52.7)",
+          "oklch(60% 0.088 52.7)",
+          "oklch(71% 0.088 52.7)",
+          "oklch(83% 0.088 52.7)",
+          "oklch(95% 0.088 52.7)"
+        ]
+      },
+      "wallpaper-lilac": {
+        "role": "wallpaper",
+        "displayName": "Lilac",
+        "canonical": "--wp-4 light",
+        "tonalRamp": [
+          "oklch(15% 0.062 300.7)",
+          "oklch(26% 0.062 300.7)",
+          "oklch(37% 0.062 300.7)",
+          "oklch(48% 0.062 300.7)",
+          "oklch(60% 0.062 300.7)",
+          "oklch(71% 0.062 300.7)",
+          "oklch(83% 0.062 300.7)",
+          "oklch(95% 0.062 300.7)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "large-title": {
+        "displayName": "Large Title",
+        "purpose": "One per screen, iOS large title. 34px mobile, 40px from md; the Dashboard greeting goes to 52px at line-height 1.1; Notes uses 28px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Section heads on sheets; dialog and auth titles at 20-24px semibold."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Nav rows, dialog messages, the summary line under the title (18px from md), search input."
+      },
+      "body-small": {
+        "displayName": "Body Small",
+        "purpose": "List content, buttons, fields. The workhorse size."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Meta lines under list items and 'All tasks' links."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": "Field labels, hints, calendar event chips. Tab-bar labels use 10px / 500."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Keys and codes only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "glass",
+        "value": "inset 0 1px 0 0 rgb(255 255 255 / var(--shine-a)), inset 0 -1px 0 0 rgb(255 255 255 / calc(var(--shine-a) * 0.25)), 0 1px 2px rgb(0 0 0 / 0.08), 0 18px 48px -16px rgb(var(--shadow) / 0.45)",
+        "purpose": "All floating chrome: sidebar, bars, popovers, dialogs, toasts."
+      },
+      {
+        "name": "sheet",
+        "value": "inset 0 1px 0 0 rgb(255 255 255 / calc(var(--shine-a) * 0.6)), 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 32px -18px rgb(var(--shadow) / 0.35)",
+        "purpose": "Content sheets."
+      },
+      {
+        "name": "lift",
+        "value": "0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px -8px rgb(var(--shadow) / 0.28)",
+        "purpose": "The filled primary pill in the sidebar."
+      },
+      {
+        "name": "glass-material",
+        "value": "background: rgb(var(--glass) / var(--glass-a)) + linear-gradient(180deg, rgb(255 255 255 / calc(var(--shine-a) * 0.5)) 0%, transparent 42%); backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgb(var(--glass-edge) / var(--glass-edge-a))",
+        "purpose": "Chrome material. Glass-thick raises the fill to 0.9 for bottom sheets and pickers."
+      },
+      {
+        "name": "sheet-material",
+        "value": "background: rgb(var(--sheet) / var(--sheet-a)); backdrop-filter: blur(22px) saturate(160%); border: 1px solid rgb(var(--hairline) / var(--hairline-a)); border-radius: 22px",
+        "purpose": "Content material."
+      },
+      {
+        "name": "scrim",
+        "value": "rgb(var(--shadow) / var(--scrim-a))",
+        "purpose": "Dims the world behind dialogs and drawers; 0.38 dark, 0.18 light."
+      },
+      {
+        "name": "focus-ring",
+        "value": "outline: 2px solid rgb(var(--accent)); outline-offset: 2px",
+        "purpose": "Keyboard focus only (:focus-visible)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "spring",
+        "value": "type: spring, stiffness 420, damping 34, mass 0.9",
+        "purpose": "The one spring family: nav and tab pills, menus, dialogs, drawer, segmented thumb (lib/motion.ts SPRING)."
+      },
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "Default CSS and framer easing: fast start, long soft settle."
+      },
+      {
+        "name": "duration-default",
+        "value": "220ms",
+        "purpose": "Default state transition."
+      },
+      {
+        "name": "press",
+        "value": "scale: 0.965 in 90ms, release over 220ms on the house curve",
+        "purpose": "Every enabled button and role=button."
+      },
+      {
+        "name": "pop-in",
+        "value": "420ms, from translateY(10px) scale(0.94) and opacity 0",
+        "purpose": "Dialog and popover entrance."
+      },
+      {
+        "name": "screen",
+        "value": "420ms on the house curve",
+        "purpose": "Screen-to-screen: content rises a touch and settles."
+      },
+      {
+        "name": "theme-crossfade",
+        "value": "View Transition 420ms; wallpaper colours 900ms",
+        "purpose": "Light/dark and Vault changes."
+      },
+      {
+        "name": "wallpaper-drift",
+        "value": "40-60s ease-in-out alternate loops",
+        "purpose": "Blob drift; disabled under reduced motion."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "all transitions and animations 0.01ms, single iteration",
+        "purpose": "prefers-reduced-motion: reduce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Filled accent pill for the one primary action in a context (New, Create, Sign in).",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.25\" stroke-linecap=\"round\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg>New</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 20px; border: 0; border-radius: 9999px; background: rgb(var(--accent)); color: rgb(var(--on-accent)); font: 600 14px/20px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif; box-shadow: 0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px -8px rgb(var(--shadow) / 0.28); transition: background-color 220ms cubic-bezier(0.32, 0.72, 0, 1), scale 220ms cubic-bezier(0.32, 0.72, 0, 1); cursor: pointer; } .ds-btn-primary:hover { background: rgb(var(--accent-hover)); } .ds-btn-primary:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; } .ds-btn-primary:active { scale: 0.965; transition-duration: 90ms; }"
+    },
+    {
+      "name": "Tinted Button",
+      "kind": "button",
+      "refersTo": "button-tinted",
+      "description": "Secondary in-sheet action: fill background, accent label.",
+      "html": "<button class=\"ds-btn-tinted\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.75\" stroke-linecap=\"round\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg>Add a task</button>",
+      "css": ".ds-btn-tinted { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 16px; border: 0; border-radius: 9999px; background: rgb(var(--fill) / var(--fill-a)); color: rgb(var(--accent)); font: 500 14px/20px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif; transition: background-color 220ms cubic-bezier(0.32, 0.72, 0, 1), scale 220ms cubic-bezier(0.32, 0.72, 0, 1); cursor: pointer; } .ds-btn-tinted:hover { background: rgb(var(--accent-soft) / var(--accent-soft-a)); } .ds-btn-tinted:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; } .ds-btn-tinted:active { scale: 0.965; transition-duration: 90ms; }"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "Form field on fill with hairline border; border turns accent on focus.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-field-label\">Email</span><input class=\"ds-input\" placeholder=\"you@example.com\" /></label>",
+      "css": ".ds-field { display: block; width: 260px; } .ds-field-label { display: block; margin-bottom: 4px; font: 400 11px/16px -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; color: rgb(var(--label-3) / var(--label-3-a)); } .ds-input { width: 100%; padding: 8px 12px; border: 1px solid rgb(var(--hairline) / var(--hairline-a)); border-radius: 12px; background: rgb(var(--fill) / var(--fill-a)); color: rgb(var(--label)); font: 400 14px/20px -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; outline: none; transition: border-color 220ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-input::placeholder { color: rgb(var(--label-3) / var(--label-3-a)); } .ds-input:focus { border-color: rgb(var(--accent)); }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "search-field",
+      "description": "Glass pill search with a leading icon; accent ring on focus.",
+      "html": "<div class=\"ds-search\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.3-4.3\"/></svg><input placeholder=\"Search everything\" /></div>",
+      "css": ".ds-search { position: relative; width: 320px; } .ds-search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: rgb(var(--label-3) / var(--label-3-a)); } .ds-search input { width: 100%; padding: 10px 16px 10px 40px; border-radius: 9999px; border: 1px solid rgb(var(--glass-edge) / var(--glass-edge-a)); background: rgb(var(--glass) / var(--glass-a)); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); box-shadow: inset 0 1px 0 0 rgb(255 255 255 / var(--shine-a)), 0 18px 48px -16px rgb(var(--shadow) / 0.45); color: rgb(var(--label)); font: 400 15px/20px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif; outline: none; transition: box-shadow 220ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-search input::placeholder { color: rgb(var(--label-3) / var(--label-3-a)); } .ds-search input:focus { box-shadow: 0 0 0 2px rgb(var(--accent) / 0.5); }"
+    },
+    {
+      "name": "Sheet Card",
+      "kind": "card",
+      "refersTo": "sheet-card",
+      "description": "Content material: translucent tinted sheet, 22px corners, 24px padding, hairline-split rows.",
+      "html": "<section class=\"ds-sheet\"><h2>Up next</h2><div class=\"ds-row\"><span class=\"ds-dot\"></span>Draft the quarterly review<small>Work · Fri</small></div><div class=\"ds-row\"><span class=\"ds-dot\"></span>Book dentist<small>Personal</small></div></section>",
+      "css": ".ds-sheet { width: 340px; padding: 24px; border-radius: 22px; background: rgb(var(--sheet) / var(--sheet-a)); backdrop-filter: blur(22px) saturate(160%); -webkit-backdrop-filter: blur(22px) saturate(160%); border: 1px solid rgb(var(--hairline) / var(--hairline-a)); box-shadow: inset 0 1px 0 0 rgb(255 255 255 / calc(var(--shine-a) * 0.6)), 0 1px 2px rgb(0 0 0 / 0.06), 0 12px 32px -18px rgb(var(--shadow) / 0.35); color: rgb(var(--label)); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif; font-variant-numeric: tabular-nums; } .ds-sheet h2 { margin: 0 0 8px; font: 600 20px/28px -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', system-ui, sans-serif; letter-spacing: -0.025em; } .ds-row { display: grid; grid-template-columns: 8px 1fr; column-gap: 8px; align-items: center; padding: 14px 0; font-size: 15px; } .ds-row + .ds-row { border-top: 1px solid rgb(var(--hairline) / var(--hairline-a)); } .ds-row small { grid-column: 2; margin-top: 4px; font-size: 12px; color: rgb(var(--label-2) / var(--label-2-a)); } .ds-dot { width: 8px; height: 8px; border-radius: 9999px; background: rgb(var(--warning)); }"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "sidebar",
+      "description": "Floating glass sidebar; the active row is an accent-soft pill with a faint accent ring.",
+      "html": "<nav class=\"ds-sidebar\"><button class=\"ds-nav is-active\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg>Dashboard</button><button class=\"ds-nav\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/><path d=\"M14 2v4a2 2 0 0 0 2 2h4\"/></svg>Notes</button><button class=\"ds-nav\"><svg width=\"19\" height=\"19\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.9\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"m9 12 2 2 4-4\"/></svg>Tasks</button></nav>",
+      "css": ".ds-sidebar { width: 248px; padding: 16px 12px; border-radius: 28px; display: flex; flex-direction: column; gap: 2px; background: rgb(var(--glass) / var(--glass-a)) linear-gradient(180deg, rgb(255 255 255 / calc(var(--shine-a) * 0.5)) 0%, rgb(255 255 255 / 0) 42%); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgb(var(--glass-edge) / var(--glass-edge-a)); box-shadow: inset 0 1px 0 0 rgb(255 255 255 / var(--shine-a)), 0 1px 2px rgb(0 0 0 / 0.08), 0 18px 48px -16px rgb(var(--shadow) / 0.45); } .ds-nav { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; border: 0; border-radius: 22px; background: transparent; color: rgb(var(--label-2) / var(--label-2-a)); font: 400 15px/22px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif; text-align: left; cursor: pointer; transition: background-color 220ms cubic-bezier(0.32, 0.72, 0, 1), color 220ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-nav:hover { background: rgb(var(--fill) / var(--fill-a)); color: rgb(var(--label)); } .ds-nav:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; } .ds-nav.is-active { background: rgb(var(--accent-soft) / var(--accent-soft-a)); box-shadow: inset 0 0 0 1px rgb(var(--accent) / 0.2); color: rgb(var(--label)); font-weight: 600; } .ds-nav.is-active svg { color: rgb(var(--accent)); }"
+    },
+    {
+      "name": "Tab Bar",
+      "kind": "nav",
+      "refersTo": "tab-bar",
+      "description": "Mobile floating glass pill tab bar; the active tab is accent on an accent-soft pill.",
+      "html": "<nav class=\"ds-tabbar\"><button class=\"ds-tab is-on\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"5\" rx=\"1\"/><rect x=\"14\" y=\"12\" width=\"7\" height=\"9\" rx=\"1\"/><rect x=\"3\" y=\"16\" width=\"7\" height=\"5\" rx=\"1\"/></svg>Home</button><button class=\"ds-tab\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><path d=\"M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z\"/></svg>Notes</button><button class=\"ds-tab\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><rect x=\"3\" y=\"3\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"m9 12 2 2 4-4\"/></svg>Tasks</button><button class=\"ds-tab\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"><rect x=\"3\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"3\" width=\"7\" height=\"7\"/><rect x=\"3\" y=\"14\" width=\"7\" height=\"7\"/><rect x=\"14\" y=\"14\" width=\"7\" height=\"7\"/></svg>More</button></nav>",
+      "css": ".ds-tabbar { display: flex; width: 340px; padding: 6px; border-radius: 9999px; background: rgb(var(--glass) / var(--glass-a)); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgb(var(--glass-edge) / var(--glass-edge-a)); box-shadow: inset 0 1px 0 0 rgb(255 255 255 / var(--shine-a)), 0 18px 48px -16px rgb(var(--shadow) / 0.45); } .ds-tab { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border: 0; border-radius: 9999px; background: transparent; color: rgb(var(--label-2) / var(--label-2-a)); font: 500 10px/14px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: color 220ms cubic-bezier(0.32, 0.72, 0, 1), scale 220ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-tab:hover { color: rgb(var(--label)); } .ds-tab:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; } .ds-tab:active { scale: 0.965; } .ds-tab.is-on { color: rgb(var(--accent)); background: rgb(var(--accent-soft) / var(--accent-soft-a)); }"
+    },
+    {
+      "name": "Segmented Control",
+      "kind": "custom",
+      "description": "Fill pill track with a gliding glass thumb (Appearance: Light / Dark / Auto).",
+      "html": "<div class=\"ds-seg\" role=\"radiogroup\"><button class=\"ds-seg-opt\">Light</button><button class=\"ds-seg-opt is-on\">Dark</button><button class=\"ds-seg-opt\">Auto</button></div>",
+      "css": ".ds-seg { display: inline-flex; width: 320px; padding: 4px; border-radius: 9999px; background: rgb(var(--fill) / var(--fill-a)); } .ds-seg-opt { flex: 1; padding: 8px 12px; border: 1px solid transparent; border-radius: 9999px; background: transparent; color: rgb(var(--label-2) / var(--label-2-a)); font: 400 14px/20px -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif; cursor: pointer; transition: color 220ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-seg-opt:hover { color: rgb(var(--label)); } .ds-seg-opt:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: 2px; } .ds-seg-opt.is-on { color: rgb(var(--label)); font-weight: 600; background: rgb(var(--glass) / var(--glass-a)); backdrop-filter: blur(28px) saturate(180%); border-color: rgb(var(--glass-edge) / var(--glass-edge-a)); box-shadow: inset 0 1px 0 0 rgb(255 255 255 / var(--shine-a)), 0 1px 2px rgb(0 0 0 / 0.08); }"
+    },
+    {
+      "name": "Alert Dialog",
+      "kind": "custom",
+      "refersTo": "dialog",
+      "description": "iOS-style alert: glass card, centred message, hairline-split accent Cancel and danger confirm.",
+      "html": "<div class=\"ds-alert\" role=\"alertdialog\"><p>Delete this note? This can't be undone.</p><div class=\"ds-alert-actions\"><button>Cancel</button><button class=\"is-danger\">Delete</button></div></div>",
+      "css": ".ds-alert { width: 290px; overflow: hidden; border-radius: 22px; text-align: center; background: rgb(var(--glass) / var(--glass-a)) linear-gradient(180deg, rgb(255 255 255 / calc(var(--shine-a) * 0.5)) 0%, rgb(255 255 255 / 0) 42%); backdrop-filter: blur(28px) saturate(180%); -webkit-backdrop-filter: blur(28px) saturate(180%); border: 1px solid rgb(var(--glass-edge) / var(--glass-edge-a)); box-shadow: inset 0 1px 0 0 rgb(255 255 255 / var(--shine-a)), 0 18px 48px -16px rgb(var(--shadow) / 0.45); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif; } .ds-alert p { margin: 0; padding: 20px 20px 16px; font-size: 15px; font-weight: 500; line-height: 1.375; color: rgb(var(--label)); } .ds-alert-actions { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid rgb(var(--hairline) / var(--hairline-a)); } .ds-alert-actions button { padding: 12px 0; border: 0; background: transparent; font-size: 15px; color: rgb(var(--accent)); cursor: pointer; transition: background-color 220ms cubic-bezier(0.32, 0.72, 0, 1); } .ds-alert-actions button:first-child { border-right: 1px solid rgb(var(--hairline) / var(--hairline-a)); } .ds-alert-actions button:hover { background: rgb(var(--fill) / var(--fill-a)); } .ds-alert-actions button:focus-visible { outline: 2px solid rgb(var(--accent)); outline-offset: -2px; } .ds-alert-actions .is-danger { color: rgb(var(--danger)); font-weight: 600; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Glass OS at Dusk",
+    "overview": "FocusFlow is a small operating system seen at sunset. A slow, code-drawn wallpaper (indigo shading into plum, with ember and apricot glows; in light mode a haze of sky, rose, peach and lilac) fills the window, and the whole interface floats over it. Two materials divide the work. Frosted glass is reserved for chrome: the inset sidebar, the mobile top bar and floating tab bar, toolbars, popovers, dialogs and bottom sheets. Content sits on calmer sheets: rounded, softly blurred tinted panels that let the dusk show through without competing with the words on them.\n\nThe interface behaves like physical objects. Every button gives under the finger and springs back, the active nav pill glides between rows, and dialogs pop up from 94% on one shared spring. Colour is quiet. Labels sit in three tiers of warm off-white, and a single accent (persimmon by default, user-selectable) marks only what is active or actionable. The Vault, the hidden chat layer, keeps the same glass but shifts the wallpaper and the accent to a deep-sea teal night, so it reads as a different place inside the same system.\n\nDensity is calm rather than packed: large iOS-style screen titles, a tabular summary line, then a 12-column grid of sheets with 20px gutters. One system family carries everything from 52px titles to 10px tab labels, and every number in the app uses tabular figures.",
+    "keyCharacteristics": [
+      "A living, blurred wallpaper drawn in CSS (four drifting colour blobs plus film grain), never an image.",
+      "Two materials: glass for chrome, sheet for content. Glass never wraps content cards.",
+      "One accent, used only for active and actionable states; the user picks it from five, and the Vault overrides it with teal.",
+      "One system sans (SF Pro / Segoe UI Variable) at every size, with tabular numerals everywhere.",
+      "Large continuous corners: pills for controls, 22px sheets, 28px floating chrome.",
+      "One motion family: spring 420/34 and the curve cubic-bezier(0.32, 0.72, 0, 1)."
+    ],
+    "rules": [
+      {
+        "name": "The Wayfinding Accent Rule",
+        "body": "The accent marks only what is active or actionable: the current nav row, the primary button, today, links, focus. It is never a decorative fill, a heading colour or a background wash.",
+        "section": "colors"
+      },
+      {
+        "name": "The Token-Only Colour Rule",
+        "body": "Every UI colour goes through a theme token so one class works in dark, light and Vault. A literal colour in a component is a bug, except user-content swatches in the rich-text editor.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Display, body and captions are the same system family. Hierarchy is built with size and weight, never with a second typeface.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Numbers Rule",
+        "body": "`font-variant-numeric: tabular-nums` is set on body; times, money, counts and streaks always align.",
+        "section": "typography"
+      },
+      {
+        "name": "The Chrome-Only Glass Rule",
+        "body": "Glass is for things that float: sidebar, bars, popovers, menus, toasts, dialogs, sheets, the search field and the segmented-control thumb. Content cards are sheets. If it holds the user's content and scrolls with the page, it is not glass.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Honest Fallback Rule",
+        "body": "Under `prefers-reduced-transparency` or without `backdrop-filter`, glass and sheet go to 94–98% opaque and nothing blurs. Every material must stay legible in that state.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** use glass (blur 28px, saturate 180%) only for floating chrome, and sheet (blur 22px, 22px corners) for content.",
+      "**Do** reference colour through theme tokens so every surface works in dark, light and Vault, and honour the user's accent choice.",
+      "**Do** keep the accent for active and actionable states only.",
+      "**Do** move with the one spring (stiffness 420, damping 34, mass 0.9) or the curve cubic-bezier(0.32, 0.72, 0, 1); animate opacity and transform only.",
+      "**Do** give each screen one large title (600, 34px / 40px, -0.02em) and build hierarchy below it with size and weight in the one system family.",
+      "**Do** use drawn lucide icons on the Surface; emoji are allowed only inside the Vault, which is a pinned user requirement.",
+      "**Do** keep every material legible with transparency reduced and every animation collapsed to a crossfade with motion reduced."
+    ],
+    "donts": [
+      "**Don't** wrap content cards in glass; a grid of glass cards is exactly what this world refuses.",
+      "**Don't** use flat opaque dark cards on a flat background; the wallpaper must show through.",
+      "**Don't** animate `backdrop-filter` or blur values.",
+      "**Don't** add a second typeface or a webfont.",
+      "**Don't** hard-code persimmon or any other literal colour in a component.",
+      "**Don't** use square or small-radius buttons; controls are pills."
+    ]
+  }
+}

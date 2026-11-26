@@ -215,7 +215,7 @@ export const useAccountStore = create<AccountState>()(
           try {
             const lookup = await fetchSalt(id);
             if (!lookup.exists || !lookup.salt) {
-              set({ busy: false, error: "No such account — create one first." });
+              set({ busy: false, error: `No account found for ${id}. Check the email, or create an account.` });
               return false;
             }
             keys = await deriveAccountKeys(passphrase, lookup.salt);

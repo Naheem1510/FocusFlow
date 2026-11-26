@@ -1,31 +1,18 @@
 import type { Transition, Variants } from "framer-motion";
 
-/** Shared "Warm Industrial" easing — calm, decisive, never bouncy. */
-export const EASE = [0.4, 0, 0.2, 1] as const;
+/** iOS-style curve: fast start, long soft settle. */
+export const EASE = [0.32, 0.72, 0, 1] as const;
 
-/** Screen-to-screen crossfade with a gentle vertical drift. Kept brief so
- *  navigation stays snappy even with AnimatePresence mode="wait". */
-export const screenVariants: Variants = {
-  initial: { opacity: 0, y: 10 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -6 },
-};
-export const screenTransition: Transition = { duration: 0.18, ease: EASE };
+/** The one spring family the whole UI moves on. */
+export const SPRING: Transition = { type: "spring", stiffness: 420, damping: 34, mass: 0.9 };
 
-/** Staggered list/card entrance container + item. */
-export const staggerContainer: Variants = {
-  hidden: {},
-  show: { transition: { staggerChildren: 0.05, delayChildren: 0.04 } },
-};
-export const staggerItem: Variants = {
-  hidden: { opacity: 0, y: 20 },
-  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: EASE } },
-};
+/** Screen-to-screen: content rises a touch and settles, never slides far. */
+export const screenTransition: Transition = { duration: 0.42, ease: EASE };
 
 /** Modal / popover pop. */
 export const popVariants: Variants = {
-  initial: { opacity: 0, scale: 0.96, y: 10 },
+  initial: { opacity: 0, scale: 0.94, y: 10 },
   animate: { opacity: 1, scale: 1, y: 0 },
   exit: { opacity: 0, scale: 0.97, y: 6 },
 };
-export const popTransition: Transition = { duration: 0.2, ease: EASE };
+export const popTransition: Transition = SPRING;

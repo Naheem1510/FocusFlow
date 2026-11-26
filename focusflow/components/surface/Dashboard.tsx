@@ -1,7 +1,7 @@
 "use client";
 
-import { motion } from "framer-motion";
-import { MoreHorizontal, Plus, Check, ChevronRight, Play } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Plus, Check, ChevronRight, Play } from "lucide-react";
 import { GlobalSearch } from "@/components/layout/GlobalSearch";
 import { useAppStore } from "@/store/useAppStore";
 import { useTasksStore, type Priority } from "@/store/useTasksStore";
@@ -22,8 +22,6 @@ import {
 import { htmlToText } from "@/lib/text";
 import { cn } from "@/lib/cn";
 
-const container = { hidden: {}, show: { transition: { staggerChildren: 0.05 } } };
-const item = { hidden: { opacity: 0, y: 20 }, show: { opacity: 1, y: 0, transition: { duration: 0.4 } } };
 
 const PRIORITY_DOT: Record<Priority, string> = {
   high: "bg-accent-terracotta",
@@ -33,15 +31,9 @@ const PRIORITY_DOT: Record<Priority, string> = {
 
 function Card({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
-    <motion.section
-      variants={item}
-      className={cn(
-        "rounded-xl border border-border-ash bg-background-secondary p-6 transition-all duration-300 hover:-translate-y-1 hover:border-accent-primary/40 hover:shadow-2xl",
-        className,
-      )}
-    >
+    <section className={cn("sheet p-6", className)}>
       {children}
-    </motion.section>
+    </section>
   );
 }
 
@@ -54,6 +46,20 @@ export function Dashboard() {
   const focusTasks = tasks.filter((t) => t.column !== "done").slice(0, 4);
   const recentNotes = [...notes].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 2);
 
+  const today = todayISO();
+  const openCount = tasks.filter((t) => t.column !== "done").length;
+  const calEvents = useCalendarStore((s) => s.events);
+  const eventsToday = calEvents.filter((e) => e.date === today).length;
+  const summary =
+    openCount === 0 && eventsToday === 0
+      ? "Clear schedule. A good day to start something."
+      : [
+          openCount ? `${openCount} open task${openCount === 1 ? "" : "s"}` : null,
+          eventsToday ? `${eventsToday} event${eventsToday === 1 ? "" : "s"} today` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ");
+
   const greeting = (() => {
     const h = new Date().getHours();
     if (h < 12) return "Good morning";
@@ -63,82 +69,88 @@ export function Dashboard() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 md:px-12 md:py-10">
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="mb-8 flex flex-col gap-4 pt-2 md:flex-row md:items-end md:justify-between"
-      >
+      <div className="mb-8 flex flex-col gap-5 pt-2 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="font-display text-3xl font-semibold tracking-tight text-text-parchment md:text-5xl">
+          <h1 className="font-display text-[34px] font-semibold leading-[1.1] tracking-[-0.02em] text-text-parchment md:text-[52px]">
             {greeting}, {profileName || "there"}
           </h1>
-          <p className="mt-2 text-text-bone md:text-lg">Let&apos;s set your intentions for today.</p>
+          <p className="mt-2 text-[15px] text-text-bone md:text-lg">
+            {new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" })}
+            <span className="mx-2 text-text-stone">·</span>
+            {summary}
+          </p>
         </div>
         <GlobalSearch />
-      </motion.div>
+      </div>
 
-      <motion.div variants={container} initial="hidden" animate="show" className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-7">
           <Card>
-            <div className="mb-4 flex items-center justify-between border-b border-border-ash pb-3">
-              <h2 className="font-display text-xl font-medium text-accent-primary">Focus for Today</h2>
-              <button onClick={() => setScreen("tasks")} className="text-text-bone transition-colors hover:text-accent-primary">
-                <MoreHorizontal size={20} strokeWidth={1.75} />
+            <div className="mb-2 flex items-center justify-between">
+              <h2 className="font-display text-xl font-semibold tracking-tight text-text-parchment">Up next</h2>
+              <button onClick={() => setScreen("tasks")} className="flex items-center gap-1 text-xs text-text-bone hover:text-accent-primary">
+                All tasks <ChevronRight size={13} />
               </button>
             </div>
             <ul>
               {focusTasks.length === 0 && (
-                <li className="py-6 text-center font-mono text-xs text-text-stone">
-                  Nothing queued. Add a task to get started.
+                <li className="py-6 text-center text-sm text-text-stone">
+                  Nothing on your list. Enjoy it, or add something below.
                 </li>
               )}
+              <AnimatePresence initial={false}>
               {focusTasks.map((task, i) => (
-                <li
+                <motion.li
                   key={task.id}
+                  layout
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, x: 24, transition: { duration: 0.25 } }}
                   className={cn(
-                    "group flex items-start gap-3 border-l-2 border-l-transparent py-3.5 pl-3 transition-colors hover:border-l-accent-primary",
+                    "group flex items-start gap-3 py-3.5",
                     i < focusTasks.length - 1 && "border-b border-b-border-ash",
                   )}
                 >
                   <button
                     onClick={() => moveTask(task.id, "done")}
                     title="Mark complete"
-                    className="mt-0.5 grid h-5 w-5 flex-shrink-0 place-items-center rounded-full border border-text-stone text-transparent transition-colors hover:border-accent-primary hover:text-accent-primary"
+                    aria-label={`Mark "${task.title}" complete`}
+                    className="mt-0.5 grid h-[22px] w-[22px] flex-shrink-0 place-items-center rounded-full border-[1.5px] border-text-stone text-transparent transition-colors hover:border-accent-sage hover:bg-accent-sage hover:text-on-accent"
                   >
-                    <Check size={12} strokeWidth={2.5} />
+                    <Check size={13} strokeWidth={3} />
                   </button>
                   <div className="flex-1 cursor-pointer" onClick={() => setScreen("tasks")}>
                     <div className="flex items-center gap-2">
                       <span className={cn("h-2 w-2 rounded-full", PRIORITY_DOT[task.priority])} />
                       <p className="text-text-parchment transition-colors group-hover:text-accent-primary">{task.title}</p>
                     </div>
-                    <p className="mt-1 font-mono text-[11px] tracking-wide text-text-bone">
+                    <p className="mt-1 text-xs text-text-bone">
                       {task.project}
                       {task.due ? ` • ${task.due}` : ""}
                     </p>
                   </div>
-                </li>
+                </motion.li>
               ))}
+              </AnimatePresence>
             </ul>
             <button
               onClick={() => createTask({ title: "New task", column: "todo" })}
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-DEFAULT border border-border-ash py-2.5 text-sm font-medium text-text-bone transition-colors hover:bg-background-tertiary active:scale-[0.98]"
+              className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-background-tertiary py-2.5 text-sm font-medium text-text-parchment transition-colors hover:bg-background-tertiary/80"
             >
-              <Plus size={18} strokeWidth={1.75} /> Add Task
+              <Plus size={18} strokeWidth={1.75} /> Add a task
             </button>
           </Card>
 
-          <motion.div variants={item}>
+          <div>
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="font-display text-xl font-medium text-text-parchment">Recent Notes</h2>
-              <button onClick={() => setScreen("notes")} className="flex items-center gap-1 font-mono text-[11px] text-text-bone hover:text-accent-primary">
+              <h2 className="font-display text-xl font-semibold tracking-tight text-text-parchment">Recent notes</h2>
+              <button onClick={() => setScreen("notes")} className="flex items-center gap-1 text-xs text-text-bone hover:text-accent-primary">
                 All notes <ChevronRight size={13} />
               </button>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {recentNotes.length === 0 && (
-                <p className="font-mono text-xs text-text-stone">No notes yet.</p>
+                <p className="text-xs text-text-stone">No notes yet</p>
               )}
               {recentNotes.map((n) => (
                 <div
@@ -147,15 +159,15 @@ export function Dashboard() {
                     setActive(n.id);
                     setScreen("notes");
                   }}
-                  className="cursor-pointer rounded-xl border border-border-ash bg-background-secondary p-5 transition-all duration-300 hover:-translate-y-1 hover:border-accent-primary hover:shadow-2xl"
+                  className="cursor-pointer sheet p-5 transition-[border-color,box-shadow] hover:border-accent-primary/40 hover:shadow-xl"
                 >
-                  <h3 className="mb-1.5 text-sm font-semibold text-accent-primary">{n.title || "Untitled note"}</h3>
+                  <h3 className="mb-1.5 text-sm font-semibold text-text-parchment">{n.title || "Untitled note"}</h3>
                   <p className="line-clamp-3 text-sm leading-relaxed text-text-bone">{htmlToText(n.body) || "No additional text"}</p>
-                  <p className="mt-3 font-mono text-[11px] tracking-wide text-text-stone">{relativeTime(n.updatedAt)}</p>
+                  <p className="mt-3 text-xs text-text-stone">{relativeTime(n.updatedAt)}</p>
                 </div>
               ))}
             </div>
-          </motion.div>
+          </div>
         </div>
 
         <div className="space-y-5 lg:col-span-5">
@@ -166,7 +178,7 @@ export function Dashboard() {
           <WeeklyGoals />
           <FocusHours />
         </div>
-      </motion.div>
+      </div>
     </div>
   );
 }
@@ -188,12 +200,12 @@ function MiniCalendar() {
   return (
     <Card className="col-span-2 lg:col-span-2">
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="font-display text-xl font-medium text-text-parchment">{MONTH_NAMES[month]}</h3>
-        <button onClick={() => setScreen("calendar")} className="font-mono text-[11px] text-text-bone hover:text-accent-primary">
+        <h3 className="font-display text-xl font-semibold tracking-tight text-text-parchment">{MONTH_NAMES[month]}</h3>
+        <button onClick={() => setScreen("calendar")} className="text-xs text-text-bone hover:text-accent-primary">
           Open
         </button>
       </div>
-      <div className="mb-2 grid grid-cols-7 gap-1 text-center font-mono text-[11px] text-text-bone">
+      <div className="mb-2 grid grid-cols-7 gap-1 text-center text-xs text-text-bone">
         {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <div key={i}>{d}</div>)}
       </div>
       <div className="grid grid-cols-7 gap-1 text-center text-sm text-text-parchment">
@@ -227,7 +239,7 @@ function HabitStreak() {
     <Card className="col-span-2 flex cursor-pointer flex-col justify-center lg:col-span-2" >
       <button onClick={() => setScreen("habits")} className="text-left">
         <h3 className="mb-4 text-sm font-medium text-text-parchment">
-          {top ? `${top.name} Streak` : "Habits"}
+          {top ? top.name : "Habits"}
         </h3>
         {top ? (
           <>
@@ -238,9 +250,9 @@ function HabitStreak() {
                   <div
                     key={iso}
                     className={cn(
-                      "grid h-8 w-8 place-items-center rounded-full border text-[10px] font-mono",
+                      "grid h-8 w-8 place-items-center rounded-full border text-[11px]",
                       done
-                        ? "border-accent-sage bg-accent-sage/90 text-background-primary"
+                        ? "border-accent-sage bg-accent-sage/90 text-on-accent"
                         : iso === today
                           ? "border-border-ash bg-background-tertiary text-text-bone"
                           : "border-dashed border-border-ash text-text-stone",
@@ -251,10 +263,10 @@ function HabitStreak() {
                 );
               })}
             </div>
-            <p className="mt-3 text-center font-mono text-[11px] text-accent-sage">{streakOf(top)} Day Streak</p>
+            <p className="mt-3 text-center text-xs text-accent-sage">{streakOf(top)}-day streak</p>
           </>
         ) : (
-          <p className="font-mono text-xs text-text-stone">No habits yet.</p>
+          <p className="text-xs text-text-stone">No habits yet</p>
         )}
       </button>
     </Card>
@@ -271,10 +283,10 @@ function WeeklyGoals() {
   return (
     <Card>
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="font-display text-xl font-medium text-text-parchment">Weekly Goals</h2>
+        <h2 className="font-display text-xl font-semibold tracking-tight text-text-parchment">Weekly goals</h2>
         <button
           onClick={() => setScreen("habits")}
-          className="flex items-center gap-1 font-mono text-[11px] text-text-bone hover:text-accent-primary"
+          className="flex items-center gap-1 text-xs text-text-bone hover:text-accent-primary"
         >
           Habits <ChevronRight size={13} />
         </button>
@@ -289,7 +301,7 @@ function WeeklyGoals() {
             <div key={h.id}>
               <div className="mb-1.5 flex items-center justify-between">
                 <span className="text-sm text-text-parchment">{h.name}</span>
-                <span className={cn("font-mono text-[11px]", met ? "text-accent-sage" : "text-text-bone")}>
+                <span className={cn(" text-xs", met ? "text-accent-sage" : "text-text-bone")}>
                   {met ? "Goal met" : `${count}/${target} days`}
                 </span>
               </div>
@@ -321,32 +333,32 @@ function FocusHours() {
   return (
     <Card>
       <div className="mb-5 flex items-center justify-between">
-        <h2 className="font-display text-xl font-medium text-text-parchment">Focus Hours</h2>
-        <span className="font-mono text-[11px] tracking-wide text-text-bone">This Week</span>
+        <h2 className="font-display text-xl font-semibold tracking-tight text-text-parchment">Focus time</h2>
+        <span className="text-xs text-text-bone">This week</span>
       </div>
       <div className="flex h-40 items-end justify-between gap-2 border-b border-border-ash pb-2">
         {perDay.map((m, i) => {
           const pct = Math.max(4, Math.round((m / max) * 100));
           const filled = m > 0;
+          const isToday = week[i] === todayISO();
           return (
             <div key={i} className="group relative flex-1" style={{ height: "100%" }}>
               <div
                 className={cn(
-                  "absolute bottom-0 w-full overflow-hidden rounded-t-DEFAULT transition-colors",
-                  filled ? "bg-accent-primary/80 group-hover:bg-accent-primary" : "border-x border-t border-border-ash bg-background-tertiary",
+                  "absolute bottom-0 w-full overflow-hidden rounded-t transition-colors",
+                  isToday && filled ? "bg-accent-primary" : filled ? "bg-text-parchment/25 group-hover:bg-text-parchment/40" : "bg-background-tertiary",
                 )}
                 style={{ height: `${pct}%` }}
               >
-                {filled && <div className="shimmer-bar h-full w-full animate-shimmer" />}
               </div>
-              <span className="absolute -top-5 left-1/2 -translate-x-1/2 font-mono text-[10px] text-accent-primary opacity-0 transition-opacity group-hover:opacity-100">
+              <span className="absolute -top-5 left-1/2 -translate-x-1/2 tabular-nums text-[10px] text-accent-primary opacity-0 transition-opacity group-hover:opacity-100">
                 {(m / 60).toFixed(1)}h
               </span>
             </div>
           );
         })}
       </div>
-      <div className="mt-2 flex justify-between px-1 font-mono text-[10px] text-text-bone">
+      <div className="mt-2 flex justify-between px-1 text-[11px] text-text-bone">
         {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => <span key={i}>{d}</span>)}
       </div>
       <div className="mt-4 flex items-center justify-between border-t border-border-ash pt-4">
@@ -358,7 +370,7 @@ function FocusHours() {
         </div>
         <button
           onClick={() => setScreen("focus")}
-          className="grid h-10 w-10 place-items-center rounded-DEFAULT bg-accent-primary text-text-parchment transition-colors hover:bg-accent-hover active:scale-95"
+          className="grid h-10 w-10 place-items-center rounded-full bg-accent-primary text-on-accent transition-colors hover:bg-accent-hover"
         >
           <Play size={18} strokeWidth={1.75} fill="currentColor" />
         </button>

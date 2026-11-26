@@ -32,10 +32,10 @@ const toDataUri = (svg: string) =>
 
 // Accent values mirror the tokens in tailwind.config.ts / globals.css.
 export const FAVICON_IDLE = toDataUri(
-  buildIcon({ bg: "#1e1b18", accent: "#c4654a" }),
+  buildIcon({ bg: "#0e0d22", accent: "#ff6b3d" }),
 );
 export const FAVICON_ALERT = toDataUri(
-  buildIcon({ bg: "#141210", accent: "#38bec9", dot: "#c4654a" }),
+  buildIcon({ bg: "#04080f", accent: "#45c8d8", dot: "#ff6b3d" }),
 );
 
 /** Point the document's favicon link at the given href (creates it if absent). */

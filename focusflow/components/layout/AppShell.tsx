@@ -2,9 +2,10 @@
 
 import { useEffect } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import { screenTransition } from "@/lib/motion";
+import { screenTransition, SPRING } from "@/lib/motion";
 import { Sidebar } from "./Sidebar";
-import { MobileTopBar } from "./MobileTopBar";
+import { MobileTopBar, MobileTabBar } from "./MobileTopBar";
+import { Wallpaper } from "./Wallpaper";
 import { Dashboard } from "@/components/surface/Dashboard";
 import { Notes } from "@/components/surface/Notes";
 import { Tasks } from "@/components/surface/Tasks";
@@ -16,6 +17,8 @@ import { Settings } from "@/components/surface/Settings";
 import { Support } from "@/components/surface/Support";
 import { Vault } from "@/components/vault/Vault";
 import { FocusMiniTimer } from "@/components/FocusMiniTimer";
+import { UndoToast } from "./UndoToast";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { useAppStore } from "@/store/useAppStore";
 import { useTimerStore } from "@/store/useTimerStore";
 import { useAccountStore } from "@/store/useAccountStore";
@@ -27,6 +30,7 @@ import { useVaultFavicon } from "@/hooks/useVaultFavicon";
 import { useVaultBackgroundConnection } from "@/hooks/useVaultBackgroundConnection";
 import { useHydrated } from "@/hooks/useHydrated";
 import { useNativeShell } from "@/hooks/useNativeShell";
+import { useWallpaperParallax } from "@/hooks/useWallpaperParallax";
 
 function SurfaceRouter() {
   const screen = useAppStore((s) => s.activeScreen);
@@ -81,6 +85,7 @@ export function AppShell() {
   useVaultFavicon();
   useVaultBackgroundConnection();
   useNativeShell();
+  useWallpaperParallax();
 
   // Global Pomodoro ticker — drives the timer app-wide (not tied to the Focus
   // screen), so it keeps counting and the mini-widget stays live everywhere.
@@ -100,12 +105,10 @@ export function AppShell() {
   // localStorage-backed screens don't mismatch SSR and we don't flash sign-in.
   if (!hydrated || restoring) {
     return (
-      <div className="grid min-h-screen place-items-center bg-background-base">
-        <div className="flex items-center gap-2 font-display text-lg font-semibold text-accent-primary">
-          <span className="grid h-9 w-9 place-items-center rounded-md bg-accent-primary/15 ring-1 ring-accent-primary/30">
-            F
-          </span>
-          <span className="text-text-parchment">ocusFlow</span>
+      <div className="grid min-h-screen place-items-center">
+        <Wallpaper />
+        <div className="grid h-14 w-14 place-items-center rounded-[16px] bg-accent-primary font-display text-2xl font-semibold text-on-accent">
+          F
         </div>
       </div>
     );
@@ -119,19 +122,21 @@ export function AppShell() {
   }
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="min-h-screen bg-background-base text-text-parchment">
+    <MotionConfig reducedMotion="user" transition={SPRING}>
+      <div className="min-h-screen text-text-parchment">
+        <Wallpaper />
         {/* Surface (productivity) layer — always mounted underneath. */}
         <Sidebar />
         <MobileTopBar />
-        <main className="custom-scrollbar surface-content h-screen overflow-y-auto pt-14 md:ml-[260px] md:pt-0">
+        <MobileTabBar />
+        <main className="custom-scrollbar surface-content h-[100dvh] overflow-y-auto pb-28 pt-[calc(3.25rem+env(safe-area-inset-top))] md:ml-[264px] md:pb-0 md:pt-0">
           {/* Keyed remount fades the incoming screen in. No AnimatePresence /
               mode="wait" here: that could stall the swap (esp. with reduced
               motion) and leave the screen blank after a nav click. */}
           <motion.div
             key={activeScreen}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, y: 10, scale: 0.992 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
             transition={screenTransition}
             className="h-full"
           >
@@ -152,20 +157,27 @@ export function AppShell() {
             <motion.div
               key="vault"
               className="vault-content f-23 fixed inset-0 z-[60]"
-              initial={{ opacity: 0, scale: 0.985 }}
+              initial={{ opacity: 0, scale: 1.03 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0 }}
               transition={{
-                opacity: { duration: 0.6, ease: [0.4, 0, 0.2, 1] },
-                scale: { duration: 0.6, ease: [0.4, 0, 0.2, 1] },
+                opacity: { duration: 0.55, ease: [0.32, 0.72, 0, 1] },
+                scale: { duration: 0.7, ease: [0.32, 0.72, 0, 1] },
               }}
               // Panic exit must be instant — collapse exit timing on unmount.
               style={{ transitionDuration: "0ms" }}
             >
-              <Vault />
+              {/* Its own (deep-sea tinted) wallpaper, so nothing of the Surface shows through. */}
+              <Wallpaper local />
+              <div className="relative h-full">
+                <Vault />
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
+
+        <UndoToast />
+        <ConfirmDialog />
       </div>
     </MotionConfig>
   );

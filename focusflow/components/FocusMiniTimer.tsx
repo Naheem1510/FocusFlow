@@ -1,5 +1,6 @@
 "use client";
 
+import { SPRING } from "@/lib/motion";
 import { AnimatePresence, motion } from "framer-motion";
 import { Play, Pause, Timer, X } from "lucide-react";
 import { useAppStore } from "@/store/useAppStore";
@@ -33,8 +34,8 @@ export function FocusMiniTimer() {
           initial={{ opacity: 0, y: -16, scale: 0.95 }}
           animate={{ opacity: 1, y: 0, scale: 1 }}
           exit={{ opacity: 0, y: -16, scale: 0.95 }}
-          transition={{ type: "spring", stiffness: 380, damping: 30 }}
-          className="fixed right-4 top-[4.5rem] z-50 flex items-center gap-3 rounded-full border border-border-ash bg-background-secondary/95 py-2 pl-2 pr-3 shadow-2xl backdrop-blur-sm md:top-4"
+          transition={SPRING}
+          className="fixed right-4 top-[4.5rem] z-50 flex items-center gap-3 glass rounded-full py-2 pl-2 pr-3 md:top-4"
         >
           {/* Click the dial/label to jump to the Focus screen */}
           <button
@@ -44,13 +45,13 @@ export function FocusMiniTimer() {
           >
             <span className="relative grid h-8 w-8 place-items-center">
               <svg width="32" height="32" className="-rotate-90">
-                <circle cx="16" cy="16" r="13" fill="none" stroke="#3E3730" strokeWidth="3" />
+                <circle cx="16" cy="16" r="13" fill="none" stroke="rgb(var(--label) / 0.12)" strokeWidth="3" />
                 <circle
                   cx="16"
                   cy="16"
                   r="13"
                   fill="none"
-                  stroke="var(--accent-primary)"
+                  stroke="rgb(var(--accent))"
                   strokeWidth="3"
                   strokeLinecap="round"
                   strokeDasharray={RING}
@@ -64,7 +65,7 @@ export function FocusMiniTimer() {
               <span className="font-display text-base font-semibold tabular-nums text-text-parchment">
                 {mm}:{ss}
               </span>
-              <span className="font-mono text-[9px] uppercase tracking-widest text-text-bone">
+              <span className="text-[11px] text-text-bone">
                 {TIMER_MODES[mode].label}
               </span>
             </span>

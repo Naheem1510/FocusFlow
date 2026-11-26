@@ -12,11 +12,11 @@ const config: CapacitorConfig = {
   appId: "com.focusflow.app",
   appName: "FocusFlow",
   webDir: "out",
-  backgroundColor: "#1E1B18",
+  backgroundColor: "#0E0D22",
   plugins: {
     SplashScreen: {
       launchAutoHide: true,
-      backgroundColor: "#1E1B18",
+      backgroundColor: "#0E0D22",
       showSpinner: false,
     },
   },

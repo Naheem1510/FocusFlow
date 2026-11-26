@@ -45,6 +45,8 @@ interface ExpensesState {
   addExpense: (draft: ExpenseDraft) => string;
   updateExpense: (id: string, patch: Partial<Expense>) => void;
   deleteExpense: (id: string) => void;
+  /** Reinserts a deleted expense — powers the Undo toast. */
+  restoreExpense: (expense: Expense) => void;
 }
 
 export const useExpensesStore = create<ExpensesState>()(
@@ -66,6 +68,11 @@ export const useExpensesStore = create<ExpensesState>()(
 
       deleteExpense: (id) =>
         set((s) => ({ expenses: s.expenses.filter((e) => e.id !== id) })),
+
+      restoreExpense: (expense) =>
+        set((s) =>
+          s.expenses.some((e) => e.id === expense.id) ? s : { expenses: [expense, ...s.expenses] },
+        ),
     }),
     { name: "focusflow-expenses" },
   ),

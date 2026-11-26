@@ -18,6 +18,8 @@ interface CalendarState {
   createEvent: (input: Omit<CalEvent, "id">) => string;
   updateEvent: (id: string, patch: Partial<Omit<CalEvent, "id">>) => void;
   deleteEvent: (id: string) => void;
+  /** Reinserts a deleted event — powers the Undo toast. */
+  restoreEvent: (event: CalEvent) => void;
 }
 
 // Seed a few events relative to today so the calendar always looks alive.
@@ -56,6 +58,9 @@ export const useCalendarStore = create<CalendarState>()(
 
       deleteEvent: (id) =>
         set((s) => ({ events: s.events.filter((e) => e.id !== id) })),
+
+      restoreEvent: (event) =>
+        set((s) => (s.events.some((e) => e.id === event.id) ? s : { events: [...s.events, event] })),
     }),
     { name: "focusflow-calendar" },
   ),

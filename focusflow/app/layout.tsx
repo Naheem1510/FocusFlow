@@ -1,44 +1,31 @@
-import type { Metadata } from "next";
-import { Fraunces, DM_Sans, JetBrains_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
 import "./globals.css";
-
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-fraunces",
-  display: "swap",
-});
-
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
-  variable: "--font-dm-sans",
-  display: "swap",
-});
-
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
-  weight: ["400", "500"],
-  variable: "--font-jetbrains",
-  display: "swap",
-});
 
 // Camouflage: the title never reveals the covert layer.
 export const metadata: Metadata = {
   title: "FocusFlow — Productivity",
-  description: "A premium productivity suite for creatives and professionals.",
+  description: "Tasks, notes, calendar, habits and focus sessions in one place.",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#0e0d22" },
+    { media: "(prefers-color-scheme: light)", color: "#f6eef0" },
+  ],
+};
+
+// Apply the saved appearance before first paint so there is no light/dark flash.
+const themeBoot = `try{var s=JSON.parse(localStorage.getItem("focusflow-settings")||"{}").state||{};var a=s.appearance||"dark";if(a==="system")a=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=a}catch(e){document.documentElement.dataset.theme="dark"}`;
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`dark ${fraunces.variable} ${dmSans.variable} ${jetbrains.variable}`}
-    >
+    <html lang="en" data-theme="dark" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeBoot }} />
+      </head>
       <body className="font-sans antialiased">{children}</body>
     </html>
   );

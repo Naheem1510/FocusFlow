@@ -25,18 +25,18 @@ export function Logo({ compact = false }: { compact?: boolean }) {
 
   return (
     <div className="flex items-center gap-2 select-none">
-      <div className="grid h-9 w-9 place-items-center rounded-md bg-accent-primary/15 ring-1 ring-accent-primary/30">
+      <div className="grid h-8 w-8 place-items-center rounded-[10px] bg-accent-primary">
         <span
           onClick={handleTapF}
-          className="cursor-pointer font-display text-xl font-semibold leading-none text-accent-primary"
+          className="cursor-pointer font-display text-lg font-semibold leading-none text-on-accent"
           aria-hidden
         >
           F
         </span>
       </div>
       {!compact && (
-        <span className="font-display text-lg font-semibold tracking-tight text-text-parchment">
-          ocusFlow
+        <span className="font-display text-[17px] font-semibold text-text-parchment">
+          FocusFlow
         </span>
       )}
     </div>
