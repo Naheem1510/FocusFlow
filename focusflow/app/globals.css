@@ -142,38 +142,11 @@
   --glass-a: 0.62;
 }
 
-/* Registered so theme and Vault switches can crossfade the wallpaper colours. */
-@property --wp-1 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: transparent;
-}
-@property --wp-2 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: transparent;
-}
-@property --wp-3 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: transparent;
-}
-@property --wp-4 {
-  syntax: "<color>";
-  inherits: true;
-  initial-value: transparent;
-}
-
 /* ─── Base ──────────────────────────────────────────────────────────────────── */
 
 html {
   background-color: var(--wp-base);
-  transition:
-    background-color 700ms cubic-bezier(0.32, 0.72, 0, 1),
-    --wp-1 900ms ease,
-    --wp-2 900ms ease,
-    --wp-3 900ms ease,
-    --wp-4 900ms ease;
+  transition: background-color 700ms cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 body {
@@ -244,7 +217,7 @@ button:not(:disabled):active,
       inset 0 1px 0 0 rgb(255 255 255 / var(--shine-a)),
       inset 0 -1px 0 0 rgb(255 255 255 / calc(var(--shine-a) * 0.25)),
       0 1px 2px rgb(0 0 0 / 0.08),
-      0 18px 48px -16px rgb(var(--shadow) / 0.45);
+      0 12px 28px -14px rgb(var(--shadow) / 0.5);
   }
 
   /* Sheet: the calmer, thicker content material. No backdrop blur: sheets only
@@ -257,7 +230,7 @@ button:not(:disabled):active,
     box-shadow:
       inset 0 1px 0 0 rgb(255 255 255 / calc(var(--shine-a) * 0.6)),
       0 1px 2px rgb(0 0 0 / 0.06),
-      0 12px 32px -18px rgb(var(--shadow) / 0.35);
+      0 8px 18px -12px rgb(var(--shadow) / 0.38);
   }
 
   /* Glass over the wallpaper only (sidebar, Vault panels, cards, toggle thumbs):
@@ -343,63 +316,14 @@ span[class*="member-"].rounded-full {
   position: absolute;
   z-index: 0;
 }
-/* Each light field is a radial gradient (soft edge for free) rather than a
-   disc under filter: blur(90px), which made the GPU hold four huge blurred
-   textures. Static at rest: the only motion is the pointer/tilt parallax, so
-   nothing redraws while the screen is still. */
-.wp-blob {
-  position: absolute;
-  border-radius: 9999px;
-  will-change: translate;
-  transition: opacity 900ms ease;
-  /* Parallax: each field sits at its own depth and moves against the pointer /
-     tilt (--wp-mx/--wp-my, -1..1, written on .wallpaper by useWallpaperParallax). */
-  translate: calc(var(--wp-mx, 0) * var(--depth) * -1) calc(var(--wp-my, 0) * var(--depth) * -1);
-}
-.wp-1 {
-  --depth: 28px;
-  background: radial-gradient(closest-side, var(--wp-1), var(--wp-1) 30%, transparent);
-  width: 84vmax;
-  height: 84vmax;
-  left: -30vmax;
-  top: -36vmax;
-  opacity: 0.85;
-}
-.wp-2 {
-  --depth: 52px;
-  background: radial-gradient(closest-side, var(--wp-2), var(--wp-2) 30%, transparent);
-  width: 76vmax;
-  height: 76vmax;
-  right: -28vmax;
-  top: -2vmax;
-  opacity: 0.8;
-}
-.wp-3 {
-  --depth: 76px;
-  background: radial-gradient(closest-side, var(--wp-3), var(--wp-3) 30%, transparent);
-  width: 66vmax;
-  height: 56vmax;
-  right: -6vmax;
-  bottom: -30vmax;
-  opacity: var(--wp-3-o);
-}
-.wp-4 {
-  --depth: 40px;
-  background: radial-gradient(closest-side, var(--wp-4), var(--wp-4) 30%, transparent);
-  width: 48vmax;
-  height: 48vmax;
-  left: 10vmax;
-  bottom: -24vmax;
-  opacity: var(--wp-4-o);
-}
 /* Fine film grain so the gradients read as light, not as a CSS gradient.
-   Plain alpha (no blend mode), so it never needs a separate blend pass. */
+   A 64px PNG tile (not an SVG noise filter, which Gecko re-rasterises). */
 .wallpaper::after {
   content: "";
   position: absolute;
   inset: 0;
   opacity: calc(var(--grain-o) * 0.6);
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  background-image: url("data:image/png;base64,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");
 }
 
 /* ─── Accessibility fallbacks ───────────────────────────────────────────────── */
@@ -430,9 +354,6 @@ span[class*="member-"].rounded-full {
     transition-duration: 0.01ms !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-  }
-  .wp-blob {
-    animation: none !important;
   }
   html {
     transition: none !important;

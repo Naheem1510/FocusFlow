@@ -95,9 +95,9 @@ const config: Config = {
       // Soft, layered elevation — a tight contact shadow plus a wide ambient one.
       boxShadow: {
         sm: "0 1px 2px rgb(0 0 0 / 0.12)",
-        lg: "0 1px 2px rgb(0 0 0 / 0.08), 0 8px 24px -8px rgb(var(--shadow) / 0.28)",
-        xl: "0 1px 3px rgb(0 0 0 / 0.1), 0 16px 40px -12px rgb(var(--shadow) / 0.34)",
-        "2xl": "0 2px 4px rgb(0 0 0 / 0.1), 0 28px 64px -18px rgb(var(--shadow) / 0.42)",
+        lg: "0 1px 2px rgb(0 0 0 / 0.08), 0 6px 16px -8px rgb(var(--shadow) / 0.3)",
+        xl: "0 1px 3px rgb(0 0 0 / 0.1), 0 10px 24px -10px rgb(var(--shadow) / 0.38)",
+        "2xl": "0 2px 4px rgb(0 0 0 / 0.1), 0 16px 32px -14px rgb(var(--shadow) / 0.45)",
       },
       // iOS-style motion: quick start, long soft settle.
       transitionTimingFunction: {

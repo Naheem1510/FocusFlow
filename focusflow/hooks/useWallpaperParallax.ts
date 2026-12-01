@@ -2,12 +2,12 @@
 
 import { useEffect } from "react";
 import { useSettingsStore } from "@/store/useSettingsStore";
+import { setParallax } from "@/lib/parallax";
 
 /**
  * iOS-style wallpaper parallax. The light fields drift against the pointer
- * (desktop) or the device tilt (phones), each at its own depth (see .wp-*
- * in globals.css, which read --wp-mx / --wp-my in the range -1..1, written
- * on each .wallpaper layer).
+ * (desktop) or the device tilt (phones), each at its own depth. The offset
+ * (-1..1) goes to lib/parallax; the wallpaper canvases redraw from it.
  *
  * Eases toward the target on requestAnimationFrame and stops the loop once
  * settled, so nothing runs while the pointer is still. Off when the setting
@@ -18,15 +18,7 @@ export function useWallpaperParallax() {
 
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    // Write the vars on the wallpaper layers only (not <html>), so each frame
-    // restyles four blobs instead of the whole page.
-    const write = (mx: string, my: string) => {
-      document.querySelectorAll<HTMLElement>(".wallpaper").forEach((el) => {
-        el.style.setProperty("--wp-mx", mx);
-        el.style.setProperty("--wp-my", my);
-      });
-    };
-    const reset = () => write("0", "0");
+    const reset = () => setParallax(0, 0);
     if (!enabled || reduce.matches) {
       reset();
       return;
@@ -42,7 +34,7 @@ export function useWallpaperParallax() {
       // 0.16 per frame: follows the cursor closely (~0.4s to settle) instead of trailing it.
       x += (tx - x) * 0.16;
       y += (ty - y) * 0.16;
-      write(x.toFixed(4), y.toFixed(4));
+      setParallax(x, y);
       raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.0005 ? requestAnimationFrame(step) : 0;
     };
     const aim = (nx: number, ny: number) => {
