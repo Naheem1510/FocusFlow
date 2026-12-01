@@ -50,12 +50,13 @@ export function MobileTopBar() {
               animate={{ x: 0 }}
               exit={{ x: "-108%" }}
               transition={SPRING}
-              drag="x"
-              dragConstraints={{ left: 0, right: 0 }}
-              dragElastic={{ left: 0.6, right: 0 }}
-              onDragEnd={(_, info) => {
+              // Swipe left to close. A pan gesture, not `drag`: drag pins x, and
+              // the pinned value stopped the exit animation from ever finishing,
+              // leaving an invisible full-screen layer that swallowed every tap.
+              onPanEnd={(_, info) => {
                 if (info.offset.x < -70 || info.velocity.x < -400) setOpen(false);
               }}
+              style={{ touchAction: "pan-y" }}
               className="glass absolute bottom-2 left-2 top-2 flex w-[284px] max-w-[86vw] flex-col rounded-[28px] px-3 pb-4 pt-[max(1rem,env(safe-area-inset-top))]"
             >
               <button
@@ -65,7 +66,7 @@ export function MobileTopBar() {
               >
                 <X size={18} />
               </button>
-              <SidebarContent onNavigate={() => setOpen(false)} />
+              <SidebarContent onNavigate={() => setOpen(false)} glide={false} />
             </motion.nav>
           </div>
         )}

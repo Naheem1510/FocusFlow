@@ -38,6 +38,8 @@ export interface RoomSession {
   peers: Record<string, VaultPeer>;
   peerTyping: boolean;
   typingPeerId: string | null;
+  /** Everyone typing right now (groups can have several). */
+  typingPeerIds: string[];
   messages: LiveMessage[];
   roomNotice: "expiring" | "destroyed" | null;
   /** Non-self messages received while this room wasn't being viewed. */
@@ -103,6 +105,7 @@ function emptySession(roomId: string, token: string | null, isGroup = false): Ro
     peers: {},
     peerTyping: false,
     typingPeerId: null,
+    typingPeerIds: [],
     messages: [],
     roomNotice: null,
     unread: 0,
@@ -146,7 +149,11 @@ export const useVaultStore = create<VaultState>((set, get) => {
       ownDisplayName(),
       makeCallbacks(set, get, roomId, token),
       group
-        ? { roster: rosterForToken(token), isGroup: true }
+        ? {
+            roster: rosterForToken(token),
+            isGroup: true,
+            groupName: useContactsStore.getState().findByToken(token)?.name ?? "",
+          }
         : { peerHint: token ? hintForToken(token) : null },
     );
     connections.set(roomId, conn);
@@ -177,7 +184,13 @@ export const useVaultStore = create<VaultState>((set, get) => {
       Object.values(get().sessions).reduce((n, s) => n + s.unread, 0),
     peerName: (senderId) => {
       const sess = get().active();
-      return sess?.peers[senderId]?.name ?? `Contact ${senderId.slice(0, 4)}`;
+      const live = sess?.peers[senderId]?.name;
+      if (live) return live;
+      // Group members who are offline right now are still known by name.
+      const member = sess?.token
+        ? useContactsStore.getState().findByToken(sess.token)?.members?.find((m) => m.userId === senderId)
+        : undefined;
+      return member?.name ?? `Contact ${senderId.slice(0, 4)}`;
     },
 
     toggleBurn: () => set((s) => ({ burnArmed: !s.burnArmed })),
@@ -281,7 +294,7 @@ export const useVaultStore = create<VaultState>((set, get) => {
       await get().joinLiveRoom(token); // not connected yet → join in foreground
     },
 
-    setActiveRoom: (roomId) =>
+    setActiveRoom: (roomId) => {
       set((s) => {
         const sess = s.sessions[roomId];
         if (!sess) return { activeRoomId: roomId };
@@ -289,13 +302,16 @@ export const useVaultStore = create<VaultState>((set, get) => {
           activeRoomId: roomId,
           sessions: { ...s.sessions, [roomId]: { ...sess, unread: 0 } },
         };
-      }),
+      });
+      sendSeen(roomId, get);
+    },
 
     markActiveRead: () => {
       // Guard BEFORE calling set — a no-op set still notifies subscribers, which
       // would loop if a render effect depends on store state.
       const { activeRoomId, sessions } = get();
       if (!activeRoomId) return;
+      sendSeen(activeRoomId, get); // the chat is on screen → tell senders it was seen
       const sess = sessions[activeRoomId];
       if (!sess || sess.unread === 0) return;
       set({ sessions: { ...sessions, [activeRoomId]: { ...sess, unread: 0 } } });
@@ -415,7 +431,7 @@ function makeCallbacks(
   return {
     onState: (state) => patchSession(set, roomId, { connectionState: state }),
 
-    onMessage: (msg) =>
+    onMessage: (msg) => {
       set((s) => {
         const sess = s.sessions[roomId];
         if (!sess) return {};
@@ -423,13 +439,27 @@ function makeCallbacks(
         const viewing =
           useAppStore.getState().isVaultActive && s.activeRoomId === roomId;
         const unread = sess.unread + (!msg.self && !viewing ? 1 : 0);
+        // A message from someone means they've stopped typing.
+        const typingPeerIds = sess.typingPeerIds.filter((id) => id !== msg.senderId);
         return {
           sessions: {
             ...s.sessions,
-            [roomId]: { ...sess, messages: [...sess.messages, msg], unread },
+            [roomId]: {
+              ...sess,
+              messages: [...sess.messages, msg],
+              unread,
+              typingPeerIds,
+              peerTyping: typingPeerIds.length > 0,
+              typingPeerId: typingPeerIds[0] ?? null,
+            },
           },
         };
-      }),
+      });
+      if (!msg.self) {
+        queueDelivered(roomId, msg.id);
+        sendSeen(roomId, get);
+      }
+    },
 
     onFingerprint: (fp) => patchSession(set, roomId, { fingerprint: fp }),
 
@@ -437,6 +467,9 @@ function makeCallbacks(
       patchSession(set, roomId, (sess) => ({
         peers: { ...sess.peers, [peer.id]: { ...peer, online: true } },
       }));
+      // They (re)connected: receipts aren't stored by the relay, so repeat ours
+      // for their messages — their ticks catch up with what happened offline.
+      reannounceReceipts(roomId, peer.id, get);
       if (!token) return;
       const contacts = useContactsStore.getState();
       if (contacts.findByToken(token)?.isGroup) {
@@ -460,16 +493,123 @@ function makeCallbacks(
         return { peerCount: count };
       }),
 
-    onTyping: (senderId, isTyping) =>
-      patchSession(set, roomId, {
-        peerTyping: isTyping,
-        typingPeerId: isTyping ? senderId : null,
-      }),
+    onTyping: (senderId, isTyping) => {
+      const key = `${roomId}:${senderId}`;
+      const pending = typingExpiry.get(key);
+      if (pending) clearTimeout(pending);
+      const apply = (on: boolean) =>
+        patchSession(set, roomId, (sess) => {
+          const ids = sess.typingPeerIds.filter((id) => id !== senderId);
+          if (on) ids.push(senderId);
+          return { typingPeerIds: ids, peerTyping: ids.length > 0, typingPeerId: ids[0] ?? null };
+        });
+      apply(isTyping);
+      // A lost "stopped typing" must not leave someone typing forever.
+      if (isTyping) typingExpiry.set(key, setTimeout(() => apply(false), 6000));
+    },
 
     onReaction: (targetMessageId, emoji) => applyReaction(set, roomId, targetMessageId, emoji),
 
+    onReceipt: (fromUserId, status, messageIds, at) =>
+      patchSession(set, roomId, (sess) => {
+        const ids = new Set(messageIds);
+        let changed = false;
+        const messages = sess.messages.map((m) => {
+          if (!m.self || !ids.has(m.id)) return m;
+          const prev = m.receipts?.[fromUserId];
+          // Never downgrade: read beats delivered, and the first time wins.
+          if (prev && (prev.status === "read" || prev.status === status)) return m;
+          changed = true;
+          return { ...m, receipts: { ...(m.receipts ?? {}), [fromUserId]: { status, at } } };
+        });
+        return changed ? { messages } : {};
+      }),
+
+    onGroup: (name) => {
+      patchSession(set, roomId, { isGroup: true });
+      if (!token) return;
+      // Keep the group like its creator does, with every member met so far, so
+      // offline members stay reachable and the chat survives a reconnect.
+      const contacts = useContactsStore.getState();
+      contacts.saveContact({ name: name || "Group", token, roomId, isGroup: true });
+      for (const p of Object.values(get().sessions[roomId]?.peers ?? {})) {
+        contacts.addGroupMember(token, { userId: p.id, name: p.name, key: p.publicKeyB64 });
+      }
+    },
+
     onRoomEvent: (event) => patchSession(set, roomId, { roomNotice: event }),
   };
+}
+
+// ─── Receipts (delivered / seen) ────────────────────────────────────────────────
+
+/** Per room: message ids we've already reported as delivered / read. */
+const receiptLog = new Map<string, { delivered: Set<string>; read: Set<string> }>();
+const deliveredQueue = new Map<string, { ids: Set<string>; timer: ReturnType<typeof setTimeout> }>();
+const typingExpiry = new Map<string, ReturnType<typeof setTimeout>>();
+
+function logFor(roomId: string) {
+  let log = receiptLog.get(roomId);
+  if (!log) receiptLog.set(roomId, (log = { delivered: new Set(), read: new Set() }));
+  return log;
+}
+
+/** "Delivered" goes out as soon as we decrypt, batched so a mailbox flush is one envelope. */
+function queueDelivered(roomId: string, messageId: string) {
+  let q = deliveredQueue.get(roomId);
+  if (!q) {
+    q = {
+      ids: new Set(),
+      timer: setTimeout(() => {
+        deliveredQueue.delete(roomId);
+        const log = logFor(roomId);
+        // Anything already reported as read doesn't need "delivered" too.
+        const ids = Array.from(q!.ids).filter((id) => !log.read.has(id) && !log.delivered.has(id));
+        ids.forEach((id) => log.delivered.add(id));
+        connections.get(roomId)?.sendReceipt("delivered", ids);
+      }, 150),
+    };
+    deliveredQueue.set(roomId, q);
+  }
+  q.ids.add(messageId);
+}
+
+/** "Seen" only when the chat is actually on screen: Vault open, this room active, tab visible. */
+function sendSeen(roomId: string, get: GetFn) {
+  const st = get();
+  const sess = st.sessions[roomId];
+  if (!sess) return;
+  const onScreen =
+    useAppStore.getState().isVaultActive &&
+    st.activeRoomId === roomId &&
+    (typeof document === "undefined" || document.visibilityState === "visible");
+  if (!onScreen) return;
+  const log = logFor(roomId);
+  const ids = sess.messages.filter((m) => !m.self && !log.read.has(m.id)).map((m) => m.id);
+  if (ids.length === 0) return;
+  ids.forEach((id) => log.read.add(id));
+  connections.get(roomId)?.sendReceipt("read", ids);
+}
+
+/** Repeat our receipts for one member's messages (they just (re)connected). */
+function reannounceReceipts(roomId: string, peerId: string, get: GetFn) {
+  const sess = get().sessions[roomId];
+  const log = receiptLog.get(roomId);
+  if (!sess || !log) return;
+  const theirs = sess.messages.filter((m) => !m.self && m.senderId === peerId).map((m) => m.id);
+  const read = theirs.filter((id) => log.read.has(id));
+  const delivered = theirs.filter((id) => !log.read.has(id) && log.delivered.has(id));
+  const conn = connections.get(roomId);
+  conn?.sendReceipt("read", read);
+  conn?.sendReceipt("delivered", delivered);
+}
+
+// Coming back to the tab with a chat open counts as seeing it.
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    const { activeRoomId } = useVaultStore.getState();
+    if (activeRoomId && document.visibilityState === "visible") sendSeen(activeRoomId, useVaultStore.getState);
+  });
 }
 
 function applyReaction(set: SetFn, roomId: string, messageId: string, emoji: string) {

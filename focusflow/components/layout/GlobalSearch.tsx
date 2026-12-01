@@ -131,14 +131,14 @@ export function GlobalSearch() {
         onFocus={() => setFocused(true)}
         onBlur={() => setTimeout(() => setFocused(false), 120)}
         placeholder="Search"
-        className="glass w-full rounded-full py-2.5 pl-10 pr-4 text-[15px] text-text-parchment placeholder:text-text-stone outline-none transition-shadow focus:ring-2 focus:ring-accent-primary/50 focus-visible:outline-none"
+        className="glass glass-static w-full rounded-full py-2.5 pl-10 pr-4 text-[15px] text-text-parchment placeholder:text-text-stone outline-none transition-shadow focus:ring-2 focus:ring-accent-primary/50 focus-visible:outline-none"
       />
       <AnimatePresence>
         {showDropdown && (
           <motion.div
             initial={{ opacity: 0, y: -6, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -4, scale: 0.98 }}
+            exit={{ opacity: 0, y: -4, scale: 0.98, transition: { duration: 0.12 } }}
             style={{ transformOrigin: "top center" }}
             className="absolute left-0 right-0 top-full z-20 mt-2 max-h-80 overflow-y-auto glass rounded-2xl p-1"
           >

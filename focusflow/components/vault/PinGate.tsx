@@ -135,7 +135,7 @@ export function PinGate({ children }: { children: React.ReactNode }) {
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="glass w-full max-w-xs rounded-[36px] px-6 py-9 text-center"
+        className="glass glass-static w-full max-w-xs rounded-[36px] px-6 py-9 text-center"
       >
         <div className="mx-auto mb-4 grid h-14 w-14 place-items-center rounded-full bg-accent-soft text-accent-primary">
           <Lock size={24} strokeWidth={2} />

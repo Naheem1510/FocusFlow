@@ -96,14 +96,23 @@ export class Room {
 
     // Acks are control messages: they delete the buffered copy and aren't relayed.
     if (envelope.type === 'ack') {
-      await this.dropBufferedMessage(envelope.messageId);
+      await this.dropBufferedMessage(envelope.messageId, envelope.senderId);
       return;
     }
 
     const outbound = JSON.stringify({ ...envelope, relayedAt: Date.now() });
 
+    // Receipts (delivered / read) go to one connection when targeted, otherwise
+    // to the whole room: in a group, every member's client tracks who has seen
+    // its messages, and a member never learns the connection ids of people who
+    // were already in the room. Receipts are not buffered; clients re-announce
+    // them when a peer reconnects.
     if (envelope.type === 'receipt') {
-      this.sendToConnection(envelope.targetConnectionId, outbound);
+      if (typeof envelope.targetConnectionId === 'string') {
+        this.sendToConnection(envelope.targetConnectionId, outbound);
+      } else {
+        this.broadcast(outbound, connectionId);
+      }
       return;
     }
 
@@ -193,11 +202,19 @@ export class Room {
     if (typeof messageId !== 'string') return;
 
     const expiresAt = Date.now() + this.offlineTtlMs();
+    // Group envelopes name their recipients: keep the copy until EVERY member has
+    // acknowledged it. (Deleting on the first ack lost the message for every
+    // other member who was offline.) 1:1 envelopes have no list: first ack wins.
+    const pending =
+      envelope.recipients && typeof envelope.recipients === 'object'
+        ? Object.keys(envelope.recipients)
+        : null;
     await this.state.storage.put(`${MBX_PREFIX}${messageId}`, {
       messageId,
       senderId: envelope.senderId,
       env: envelope,
       expiresAt,
+      pending,
     });
     await this.scheduleCleanup(expiresAt);
   }
@@ -213,6 +230,7 @@ export class Room {
         continue;
       }
       if (record.senderId === userId) continue;
+      if (Array.isArray(record.pending) && !record.pending.includes(userId)) continue;
 
       try {
         ws.send(JSON.stringify({ ...record.env, relayedAt: now, buffered: true }));
@@ -223,10 +241,23 @@ export class Room {
     }
   }
 
-  /** Drops a buffered message once its recipient confirms receipt (1:1 ack). */
-  async dropBufferedMessage(messageId) {
+  /**
+   * Records an ack. 1:1: the message is delivered, drop it. Group: strike this
+   * member off the pending list and drop the copy once nobody is left.
+   */
+  async dropBufferedMessage(messageId, ackerId) {
     if (typeof messageId !== 'string') return;
-    await this.state.storage.delete(`${MBX_PREFIX}${messageId}`);
+    const key = `${MBX_PREFIX}${messageId}`;
+    const record = await this.state.storage.get(key);
+    if (!record) return;
+    if (Array.isArray(record.pending)) {
+      const pending = record.pending.filter((id) => id !== ackerId);
+      if (pending.length > 0) {
+        await this.state.storage.put(key, { ...record, pending });
+        return;
+      }
+    }
+    await this.state.storage.delete(key);
   }
 
   /** Ensures an alarm is set to sweep expired buffered messages. */

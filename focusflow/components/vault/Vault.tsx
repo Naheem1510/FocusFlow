@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useMotionValue, useTransform } from "framer-motion";
 import {
@@ -19,6 +19,7 @@ import {
   WifiOff,
   Loader2,
   Copy,
+  Info,
   Check,
   ChevronDown,
   Reply,
@@ -41,6 +42,8 @@ import { useSettingsStore } from "@/store/useSettingsStore";
 import { useToastStore } from "@/store/useToastStore";
 import { PinGate } from "./PinGate";
 import { cn } from "@/lib/cn";
+import { useDismiss } from "@/hooks/useDismiss";
+import type { LiveMessage } from "@/lib/vault/connection";
 import { SPRING } from "@/lib/motion";
 import {
   EMOJI_GROUPS,
@@ -137,6 +140,8 @@ function VaultInner() {
   const [missed, setMissed] = useState(0);
   const [unreadFrom, setUnreadFrom] = useState<string | null>(null);
   const [flashId, setFlashId] = useState<string | null>(null);
+  const [infoFor, setInfoFor] = useState<string | null>(null);
+  const myName = useSettingsStore((st) => st.profileName?.trim() || "");
 
   const inRoom = active !== null;
   const roomId = active?.roomId ?? null;
@@ -147,6 +152,21 @@ function VaultInner() {
       ? activeContact?.name ?? `Group ${active.roomId.slice(0, 6)}`
       : Object.values(active.peers)[0]?.name ?? `Room ${active.roomId.slice(0, 6)}`
     : "";
+
+  // Everyone else in this chat: live peers plus remembered group members (so
+  // ticks and "seen by" also count members who are offline right now).
+  const roster = useMemo(() => {
+    const byId = new Map<string, string>();
+    for (const p of Object.values(active?.peers ?? {})) byId.set(p.id, p.name);
+    for (const mem of activeContact?.members ?? []) if (!byId.has(mem.userId)) byId.set(mem.userId, mem.name);
+    return Array.from(byId, ([id, name]) => ({ id, name }));
+  }, [active?.peers, activeContact?.members]);
+  const rosterIds = useMemo(() => roster.map((r) => r.id), [roster]);
+  // Names a message can @mention (members, plus you so mentions of you stand out).
+  const mentionNames = useMemo(
+    () => (active?.isGroup ? [...roster.map((r) => r.name), ...(myName ? [myName] : [])] : []),
+    [active?.isGroup, roster, myName],
+  );
 
   const setDraft = (v: string) => {
     setDraftState(v);
@@ -274,7 +294,7 @@ function VaultInner() {
       ) : (
         <div className="flex flex-1 gap-3 overflow-hidden">
           {/* Room list */}
-          <aside className="glass hidden w-64 flex-col overflow-hidden rounded-[28px] md:flex">
+          <aside className="glass glass-static hidden w-64 flex-col overflow-hidden rounded-[28px] md:flex">
             <div className="flex items-center justify-between border-b border-border-ash px-5 py-4">
               <h2 className="text-sm font-semibold text-text-parchment">Chats</h2>
               <button
@@ -317,10 +337,12 @@ function VaultInner() {
                 </span>
                 <div className="min-w-0">
                   <p className="truncate font-medium leading-tight text-text-parchment">{roomTitle}</p>
-                  {active.peerTyping ? (
-                    <p className="text-xs text-accent-primary">typing…</p>
+                  {active.typingPeerIds.length > 0 ? (
+                    <p className="truncate text-xs text-accent-primary">
+                      {active.isGroup ? typingLabel(active.typingPeerIds.map((id) => s.peerName(id))) : "typing…"}
+                    </p>
                   ) : (
-                    <PeerBadge isGroup={active.isGroup} />
+                    <PeerBadge isGroup={active.isGroup} members={roster.length} />
                   )}
                 </div>
               </div>
@@ -380,6 +402,9 @@ function VaultInner() {
                       self={m.self}
                       authorName={authorName}
                       showAuthor={active.isGroup}
+                      colorKey={m.self ? "" : m.senderId}
+                      mentions={mentionNames}
+                      mentionsMe={!m.self && mentionedMe(m.parsed.text, myName)}
                       text={m.parsed.text}
                       reply={m.parsed.reply}
                       ts={m.ts}
@@ -387,21 +412,20 @@ function VaultInner() {
                       continued={continued}
                       lastInRun={lastInRun}
                       reactions={m.reactions}
-                      delivered={lastInRun && m.self ? active.peerCount > 0 : undefined}
+                      status={m.self ? tickStatus(m, rosterIds) : undefined}
                       highlight={query}
                       flash={flashId === m.id}
                       onReact={(emoji) => s.reactTo(m.id, emoji)}
                       onReply={() => setReplyTo({ id: m.id, author: authorName, snippet: m.parsed.text })}
                       onJumpTo={jumpToMessage}
                       onDelete={() => deleteForMe(m.id)}
+                      onInfo={m.self ? () => setInfoFor(m.id) : undefined}
                     />
                   </Fragment>
                 );
               })}
-              {active.peerTyping && (
-                <TypingBubble
-                  name={active.typingPeerId ? s.peerName(active.typingPeerId) : "Someone"}
-                />
+              {active.typingPeerIds.length > 0 && (
+                <TypingBubble names={active.typingPeerIds.map((id) => s.peerName(id))} />
               )}
             </div>
 
@@ -434,11 +458,12 @@ function VaultInner() {
               onType={s.notifyTyping}
               replyTo={replyTo}
               onCancelReply={() => setReplyTo(null)}
+              members={active.isGroup ? roster : []}
             />
           </section>
 
           {/* Room info + real participants */}
-          <aside className="glass hidden w-60 flex-col overflow-hidden rounded-[28px] lg:flex">
+          <aside className="glass glass-static hidden w-60 flex-col overflow-hidden rounded-[28px] lg:flex">
             <RoomInfoPanel />
             <button
               onClick={exitVault}
@@ -451,6 +476,14 @@ function VaultInner() {
       )}
 
       {lobbyTab && <Lobby initialTab={lobbyTab} onClose={() => setLobbyTab(null)} />}
+      {infoFor && active && (
+        <MessageInfo
+          message={active.messages.find((m) => m.id === infoFor) ?? null}
+          roster={roster}
+          isGroup={active.isGroup}
+          onClose={() => setInfoFor(null)}
+        />
+      )}
     </div>
   );
 }
@@ -509,7 +542,7 @@ function VaultHeader({
   const Icon = status.icon;
 
   return (
-    <header className="glass relative z-10 flex items-center justify-between rounded-none border-x-0 border-t-0 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:rounded-[22px] md:border md:px-5 md:pt-3">
+    <header className="glass glass-static relative z-10 flex items-center justify-between rounded-none border-x-0 border-t-0 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] md:rounded-[22px] md:border md:px-5 md:pt-3">
       <div className="flex items-center gap-3">
         <div className="flex items-center gap-2 font-display text-lg font-semibold text-text-parchment">
           <span className="grid h-8 w-8 place-items-center rounded-full bg-accent-soft text-accent-primary">
@@ -565,13 +598,18 @@ function VaultHeader({
   );
 }
 
-function PeerBadge({ isGroup }: { isGroup?: boolean }) {
+function PeerBadge({ isGroup, members = 0 }: { isGroup?: boolean; members?: number }) {
   const active = useActiveSession();
   if (!active) return null;
   if (isGroup) {
+    // You + everyone else; "online" counts live connections.
     return (
-      <span className="flex items-center gap-1 text-xs text-accent-sage">
-        <span className="h-1.5 w-1.5 rounded-full bg-accent-sage" /> {active.peerCount} here
+      <span className="flex items-center gap-1 text-xs text-text-stone">
+        {members + 1} members
+        <span className="text-text-stone">·</span>
+        <span className="flex items-center gap-1 text-accent-sage">
+          <span className="h-1.5 w-1.5 rounded-full bg-accent-sage" /> {active.peerCount} online
+        </span>
       </span>
     );
   }
@@ -596,7 +634,7 @@ function OfflineNotice() {
   if (!on || acked) return null;
 
   return (
-    <div className="glass flex items-start gap-3 rounded-none border-x-0 px-4 py-2.5 md:rounded-2xl md:border-x md:px-5">
+    <div className="glass glass-static flex items-start gap-3 rounded-none border-x-0 px-4 py-2.5 md:rounded-2xl md:border-x md:px-5">
       <Inbox size={16} className="mt-0.5 flex-shrink-0 text-text-stone" />
       <p className="flex-1 text-[13px] leading-relaxed text-text-bone">
         <span className="text-text-parchment">Offline delivery is on.</span> Messages
@@ -632,7 +670,14 @@ function AwayDivider() {
 }
 
 /** "Someone is typing" as a bubble with three bouncing dots. */
-function TypingBubble({ name }: { name: string }) {
+/** "Alex is typing" · "Alex and Sam are typing" · "Alex, Sam and 2 others are typing" */
+function typingLabel(names: string[]) {
+  if (names.length === 1) return `${names[0]} is typing…`;
+  if (names.length === 2) return `${names[0]} and ${names[1]} are typing…`;
+  return `${names[0]}, ${names[1]} and ${names.length - 2} other${names.length - 2 === 1 ? "" : "s"} are typing…`;
+}
+
+function TypingBubble({ names }: { names: string[] }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
@@ -650,7 +695,7 @@ function TypingBubble({ name }: { name: string }) {
           />
         ))}
       </div>
-      <span className="text-xs text-text-stone">{name} is typing</span>
+      <span className="text-xs text-text-stone">{typingLabel(names)}</span>
     </motion.div>
   );
 }
@@ -910,7 +955,7 @@ function NoRoomState({ onJoin }: { onJoin: () => void }) {
       <motion.div
         initial={{ opacity: 0, y: 12 }}
         animate={{ opacity: 1, y: 0 }}
-        className="glass w-full max-w-sm rounded-[32px] px-6 py-9 text-center"
+        className="glass glass-static w-full max-w-sm rounded-[32px] px-6 py-9 text-center"
       >
         <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-accent-soft text-accent-primary"><MessageCircle size={26} strokeWidth={1.75} /></span>
         <h1 className="mt-4 font-display text-2xl font-semibold text-text-parchment">
@@ -1386,7 +1431,6 @@ function EmojiStickerPicker({
 
   return (
     <>
-      <div className="fixed inset-0 z-10" onClick={onClose} />
       <motion.div
         initial={{ opacity: 0, y: 10, scale: 0.97 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -1456,6 +1500,7 @@ function Composer({
   onType,
   replyTo,
   onCancelReply,
+  members,
 }: {
   draft: string;
   setDraft: (v: string) => void;
@@ -1465,15 +1510,28 @@ function Composer({
   onType?: () => void;
   replyTo: ReplyRef | null;
   onCancelReply: () => void;
+  /** Group members, for @mention suggestions (empty in 1:1 chats). */
+  members: { id: string; name: string }[];
 }) {
   const burnArmed = useVaultStore((st) => st.burnArmed);
   const toggleBurn = useVaultStore((st) => st.toggleBurn);
   const [pickerOpen, setPickerOpen] = useState(false);
+  const composerRef = useDismiss<HTMLDivElement>(pickerOpen, () => setPickerOpen(false));
   const [caret, setCaret] = useState(0);
   const [sel, setSel] = useState(0);
   const [dismissed, setDismissed] = useState<string | null>(null);
   const [tip] = useState(() => COMPOSER_TIPS[Math.floor(Math.random() * COMPOSER_TIPS.length)]);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const caretTo = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    const pos = caretTo.current;
+    if (pos === null || !ref.current) return;
+    caretTo.current = null;
+    ref.current.focus();
+    ref.current.setSelectionRange(pos, pos);
+    setCaret(pos);
+  });
 
   // Grow with the text, up to the max-h cap.
   useEffect(() => {
@@ -1491,33 +1549,54 @@ function Composer({
   // `:fir` right before the caret → shortcode suggestions.
   const token = draft.slice(0, caret).match(/(?:^|\s):([a-z0-9_+-]{2,})$/i)?.[1] ?? null;
   const suggestions = token && token !== dismissed ? searchShortcodes(token) : [];
-  useEffect(() => setSel(0), [token]);
+  // `@al` right before the caret (groups) → member suggestions.
+  const mention = members.length ? draft.slice(0, caret).match(/(?:^|\s)@([^\s@]{0,20})$/)?.[1] ?? null : null;
+  const mentionHits =
+    mention !== null && `@${mention}` !== dismissed
+      ? members.filter((m) => m.name.toLowerCase().startsWith(mention.toLowerCase())).slice(0, 6)
+      : [];
+  // One list, one keyboard model: members first when an @ is being typed.
+  const menu = mentionHits.length
+    ? mentionHits.map((m) => ({
+        key: m.id,
+        label: m.name,
+        icon: (
+          <span className={cn("grid h-6 w-6 place-items-center rounded-full text-xs font-medium", memberClass(m.id))}>
+            {m.name[0]?.toUpperCase()}
+          </span>
+        ),
+        pick: () => insert(`@${m.name} `, (mention ?? "").length + 1),
+      }))
+    : suggestions.map(([name, emoji]) => ({
+        key: name,
+        label: `:${name}:`,
+        icon: <span className="text-xl">{emoji}</span>,
+        pick: () => pickSuggestion(emoji),
+      }));
+  useEffect(() => setSel(0), [token, mention]);
 
-  /** Insert text at the caret (or replace the trailing `:token`). */
-  const insert = (text: string, replaceToken = false) => {
+  /** Insert text at the caret, replacing the last `replace` characters (a typed token). */
+  const insert = (text: string, replace = 0) => {
     const el = ref.current;
     const at = el?.selectionStart ?? draft.length;
     const end = el?.selectionEnd ?? draft.length;
-    const start = replaceToken && token ? at - token.length - 1 : at;
+    const start = at - replace;
     const next = draft.slice(0, start) + text + draft.slice(end);
     setDraft(next);
-    const pos = start + text.length;
-    requestAnimationFrame(() => {
-      el?.focus();
-      el?.setSelectionRange(pos, pos);
-      setCaret(pos);
-    });
+    // Put the caret back in the layout phase (before the next paint or key),
+    // not a frame later, or a quick keystroke lands in the wrong place.
+    caretTo.current = start + text.length;
   };
 
   const pickSuggestion = (emoji: string) => {
     pushRecent(emoji);
-    insert(`${emoji} `, true);
+    insert(`${emoji} `, token ? token.length + 1 : 0);
   };
 
   const empty = !draft.trim();
 
   return (
-    <div className="relative border-t border-border-ash p-3 md:p-4">
+    <div ref={composerRef} className="relative border-t border-border-ash p-3 md:p-4">
       {pickerOpen && (
         <EmojiStickerPicker
           onPickEmoji={(e) => insert(e)}
@@ -1529,19 +1608,19 @@ function Composer({
         />
       )}
 
-      {suggestions.length > 0 && (
+      {menu.length > 0 && (
         <motion.ul
           initial={{ opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
           role="listbox"
           className="absolute bottom-full left-3 z-20 mb-2 w-64 overflow-hidden glass rounded-2xl p-1 md:left-4"
         >
-          {suggestions.map(([name, emoji], i) => (
-            <li key={name} role="option" aria-selected={i === sel}>
+          {menu.map((item, i) => (
+            <li key={item.key} role="option" aria-selected={i === sel}>
               <button
                 onMouseDown={(e) => {
                   e.preventDefault();
-                  pickSuggestion(emoji);
+                  item.pick();
                 }}
                 onMouseEnter={() => setSel(i)}
                 className={cn(
@@ -1549,8 +1628,8 @@ function Composer({
                   i === sel ? "bg-accent-soft text-text-parchment" : "text-text-bone",
                 )}
               >
-                <span className="text-xl">{emoji}</span>
-                <span className="truncate">:{name}:</span>
+                {item.icon}
+                <span className="truncate">{item.label}</span>
               </button>
             </li>
           ))}
@@ -1624,23 +1703,23 @@ function Composer({
           }}
           onSelect={(e) => setCaret(e.currentTarget.selectionStart)}
           onKeyDown={(e) => {
-            if (suggestions.length) {
+            if (menu.length) {
               if (e.key === "ArrowDown" || e.key === "ArrowUp") {
                 e.preventDefault();
                 const d = e.key === "ArrowDown" ? 1 : -1;
-                setSel((v) => (v + d + suggestions.length) % suggestions.length);
+                setSel((v) => (v + d + menu.length) % menu.length);
                 return;
               }
               if (e.key === "Enter" || e.key === "Tab") {
                 e.preventDefault();
-                pickSuggestion(suggestions[sel][1]);
+                menu[Math.min(sel, menu.length - 1)].pick();
                 return;
               }
               if (e.key === "Escape") {
                 // Close the list without triggering the Vault's panic exit.
                 e.preventDefault();
                 e.stopPropagation();
-                setDismissed(token);
+                setDismissed(mentionHits.length ? `@${mention}` : token);
                 return;
               }
             }
@@ -1711,11 +1790,46 @@ function Highlight({ text, query }: { text: string; query: string }) {
   return <>{parts}</>;
 }
 
-function RichText({ text, query, onAccent }: { text: string; query: string; onAccent: boolean }) {
+/** Wraps `@Name` for known names so mentions stand out in the text. */
+function Mentions({ text, query, names, onAccent }: { text: string; query: string; names: string[]; onAccent: boolean }) {
+  if (!names.length || !text.includes("@")) return <Highlight text={text} query={query} />;
+  const esc = [...names].sort((a, b) => b.length - a.length).map((n) => n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  const parts = text.split(new RegExp(`(@(?:${esc.join("|")}))`, "g"));
+  return (
+    <>
+      {parts.map((part, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className={cn("font-semibold", !onAccent && "text-accent-primary")}>
+            {part}
+          </span>
+        ) : (
+          <Highlight key={i} text={part} query={query} />
+        ),
+      )}
+    </>
+  );
+}
+
+function RichText({
+  text,
+  query,
+  onAccent,
+  mentions = [],
+}: {
+  text: string;
+  query: string;
+  onAccent: boolean;
+  mentions?: string[];
+}) {
   return (
     <>
       {tokenize(text).map((seg, i) => {
-        const inner = <Highlight text={seg.value} query={query} />;
+        const inner =
+          seg.kind === "text" ? (
+            <Mentions text={seg.value} query={query} names={mentions} onAccent={onAccent} />
+          ) : (
+            <Highlight text={seg.value} query={query} />
+          );
         switch (seg.kind) {
           case "bold":
             return <strong key={i} className="font-semibold">{inner}</strong>;
@@ -1761,7 +1875,7 @@ function RichText({ text, query, onAccent }: { text: string; query: string; onAc
 
 const isTouch = () => typeof window !== "undefined" && window.matchMedia("(hover: none)").matches;
 
-function Bubble({
+function BubbleView({
   id,
   self,
   authorName,
@@ -1773,13 +1887,17 @@ function Bubble({
   continued,
   lastInRun,
   reactions,
-  delivered,
+  status,
+  colorKey,
+  mentions,
+  mentionsMe,
   highlight,
   flash,
   onReact,
   onReply,
   onJumpTo,
   onDelete,
+  onInfo,
 }: {
   id: string;
   self: boolean;
@@ -1792,13 +1910,20 @@ function Bubble({
   continued: boolean;
   lastInRun: boolean;
   reactions?: Record<string, number>;
-  delivered?: boolean;
+  /** Own messages: 1 tick sent · 2 delivered to everyone · 3 seen by everyone. */
+  status?: TickStatus;
+  /** Sender id (others' messages) → that member's name colour and avatar. */
+  colorKey: string;
+  mentions: string[];
+  /** Someone @mentioned you in this message. */
+  mentionsMe: boolean;
   highlight: string;
   flash: boolean;
   onReact: (emoji: string) => void;
   onReply: () => void;
   onJumpTo: (id: string) => void;
   onDelete: () => void;
+  onInfo?: () => void;
 }) {
   const [picker, setPicker] = useState<"quick" | "full" | null>(null);
   const [sheet, setSheet] = useState(false);
@@ -1828,9 +1953,11 @@ function Bubble({
 
   const actions = [
     { label: "Reply", icon: Reply, run: () => { onReply(); setSheet(false); } },
+    ...(onInfo ? [{ label: "Info", icon: Info, run: () => { onInfo(); setSheet(false); } }] : []),
     { label: copied ? "Copied" : "Copy", icon: copied ? Check : Copy, run: copy },
     { label: "Delete for me", icon: Trash2, run: () => { onDelete(); setSheet(false); }, danger: true },
   ];
+  const groupOther = showAuthor && !self;
 
   return (
     <motion.div
@@ -1847,8 +1974,8 @@ function Bubble({
         flash && "bg-accent-soft",
       )}
     >
-      {!continued && !self && showAuthor && (
-        <span className="mb-1 px-3 text-xs font-medium text-text-bone">{authorName}</span>
+      {!continued && groupOther && (
+        <span className={cn("mb-1 pl-12 pr-3 text-xs font-semibold", memberClass(colorKey))}>{authorName}</span>
       )}
 
       {touch && (
@@ -1877,8 +2004,20 @@ function Bubble({
         onPointerUp={() => pressTimer.current && clearTimeout(pressTimer.current)}
         onPointerCancel={() => pressTimer.current && clearTimeout(pressTimer.current)}
         onDragStart={() => pressTimer.current && clearTimeout(pressTimer.current)}
-        className="relative flex max-w-[85%] items-center md:max-w-md"
+        className={cn("relative flex max-w-[85%] md:max-w-md", groupOther ? "items-end gap-2" : "items-center")}
       >
+        {groupOther && (
+          // Group: the sender's avatar sits beside the last bubble of their run.
+          <span
+            aria-hidden
+            className={cn(
+              "grid h-7 w-7 flex-shrink-0 place-items-center rounded-full text-xs font-semibold",
+              lastInRun ? memberClass(colorKey) : "invisible",
+            )}
+          >
+            {authorName[0]?.toUpperCase()}
+          </span>
+        )}
         <div
           onDoubleClick={() => {
             onReact("❤️");
@@ -1896,6 +2035,7 @@ function Bubble({
               : cn(
                   "whitespace-pre-wrap break-words rounded-[1.25rem] px-3.5 py-2 text-[15px] leading-snug",
                   self ? "bg-accent-primary text-on-accent" : "bg-text-parchment/10 text-text-parchment",
+                  mentionsMe && "ring-1 ring-inset ring-accent-primary/60",
                   lastInRun && (self ? "rounded-br-md" : "rounded-bl-md"),
                 ),
           )}
@@ -1914,7 +2054,8 @@ function Bubble({
               <span className="line-clamp-2 opacity-80">{reply.snippet}</span>
             </button>
           )}
-          {jumbo ? text : <RichText text={text} query={highlight} onAccent={onAccent} />}
+          {jumbo ? text : <RichText text={text} query={highlight} onAccent={onAccent} mentions={mentions} />}
+          {!jumbo && <BubbleMeta ts={ts} status={status} onInfo={onInfo} />}
           {burnIn !== null && <BurnTimer id={id} seconds={burnIn} onAccent={onAccent} />}
           {burst > 0 && (
             <motion.span
@@ -1982,7 +2123,12 @@ function Bubble({
         )}
       </motion.div>
 
-      {(reactionEntries.length > 0 || (self && delivered !== undefined)) && (
+      {jumbo && (
+        <div className={cn("px-1 text-text-stone", self && "self-end")}>
+          <BubbleMeta ts={ts} status={status} onInfo={onInfo} />
+        </div>
+      )}
+      {reactionEntries.length > 0 && (
         <div className={cn("mt-1 flex items-center gap-2 px-1", self && "flex-row-reverse")}>
           {reactionEntries.length > 0 && (
             <div className="flex flex-wrap gap-1">
@@ -2010,15 +2156,6 @@ function Bubble({
                 </motion.button>
               ))}
             </div>
-          )}
-          {self && delivered !== undefined && (
-            <span
-              className={cn("flex items-center gap-1 text-[11px]", delivered ? "text-accent-primary" : "text-text-stone")}
-              title={delivered ? "Delivered" : "Sent"}
-            >
-              {delivered ? <CheckCheck size={13} /> : <Check size={13} />}
-              <span className="opacity-0 transition-opacity group-hover:opacity-100">{timeLabel(ts)}</span>
-            </span>
           )}
         </div>
       )}
@@ -2083,6 +2220,205 @@ function Bubble({
     </motion.div>
   );
 }
+
+type BubbleProps = Parameters<typeof BubbleView>[0];
+
+type TickStatus = "sent" | "delivered" | "read";
+
+/** Sent → delivered to every member → seen by every member (WhatsApp rules). */
+function tickStatus(m: LiveMessage, rosterIds: string[]): TickStatus {
+  const r = m.receipts ?? {};
+  const ids = Array.from(new Set([...rosterIds, ...Object.keys(r)]));
+  if (ids.length === 0) return "sent";
+  if (ids.every((id) => r[id]?.status === "read")) return "read";
+  if (ids.every((id) => r[id])) return "delivered";
+  return "sent";
+}
+
+/** One, two or three overlapping ticks. */
+function Ticks({ status }: { status: TickStatus }) {
+  const n = status === "sent" ? 1 : status === "delivered" ? 2 : 3;
+  const step = 4.2;
+  const w = 9.5 + (n - 1) * step;
+  return (
+    <svg
+      viewBox={`0 0 ${w} 10`}
+      width={w * 1.35}
+      height={13.5}
+      role="img"
+      aria-label={status === "sent" ? "Sent" : status === "delivered" ? "Delivered" : "Seen"}
+      className={status === "read" ? "opacity-100" : "opacity-60"}
+    >
+      {Array.from({ length: n }, (_, i) => (
+        <path
+          key={i}
+          d={`M${0.8 + i * step} 5.4 L${3.3 + i * step} 8 L${8.7 + i * step} 1.8`}
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={status === "read" ? 1.6 : 1.35}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
+    </svg>
+  );
+}
+
+/** Time + ticks tucked into the bubble's bottom-right corner, like WhatsApp. */
+function BubbleMeta({ ts, status, onInfo }: { ts: number; status?: TickStatus; onInfo?: () => void }) {
+  return (
+    <span className="float-right -mb-0.5 ml-3 mt-1.5 inline-flex select-none items-center gap-1 text-[11px] leading-none tabular-nums opacity-75">
+      {timeLabel(ts)}
+      {status &&
+        (onInfo ? (
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              onInfo();
+            }}
+            className="-m-1 grid place-items-center p-1"
+            aria-label="Message info"
+            title="Message info"
+          >
+            <Ticks status={status} />
+          </button>
+        ) : (
+          <Ticks status={status} />
+        ))}
+    </span>
+  );
+}
+
+// Six readable name colours (light/dark tuned in globals.css), stable per member.
+function memberClass(id: string) {
+  let h = 0;
+  for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0;
+  return `member-${h % 6}`;
+}
+
+function mentionedMe(text: string, myName: string) {
+  return !!myName && text.toLowerCase().includes(`@${myName.toLowerCase()}`);
+}
+
+/** "Message info": who has seen / received your message, and when (per member in groups). */
+function MessageInfo({
+  message,
+  roster,
+  isGroup,
+  onClose,
+}: {
+  message: LiveMessage | null;
+  roster: { id: string; name: string }[];
+  isGroup: boolean;
+  onClose: () => void;
+}) {
+  // Esc closes this sheet only — never the Vault's panic exit underneath.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  if (!message || typeof document === "undefined") return null;
+
+  const r = message.receipts ?? {};
+  const names = new Map(roster.map((m) => [m.id, m.name]));
+  for (const id of Object.keys(r)) if (!names.has(id)) names.set(id, `Contact ${id.slice(0, 4)}`);
+  const people = Array.from(names, ([id, name]) => ({ id, name, rec: r[id] }));
+  const read = people.filter((p) => p.rec?.status === "read").sort((a, b) => a.rec!.at - b.rec!.at);
+  const delivered = people.filter((p) => p.rec?.status === "delivered").sort((a, b) => a.rec!.at - b.rec!.at);
+  const waiting = people.filter((p) => !p.rec);
+  const when = (at: number) => {
+    return dayKey(at) === dayKey(Date.now()) ? timeLabel(at) : `${dayLabel(at)}, ${timeLabel(at)}`;
+  };
+
+  const Section = ({ title, ticks, rows, empty }: { title: string; ticks: TickStatus; rows: typeof people; empty: string }) => (
+    <section className="mt-4">
+      <h3 className="mb-1.5 flex items-center gap-2 px-1 text-xs font-medium text-text-stone">
+        <span className="text-accent-primary"><Ticks status={ticks} /></span>
+        {title}
+        {isGroup && rows.length > 0 && <span className="tabular-nums">· {rows.length}</span>}
+      </h3>
+      {rows.length === 0 ? (
+        <p className="px-1 text-sm text-text-stone">{empty}</p>
+      ) : (
+        <ul className="divide-y divide-border-ash overflow-hidden rounded-2xl bg-background-tertiary">
+          {rows.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 px-3 py-2.5">
+              <span className={cn("grid h-8 w-8 flex-shrink-0 place-items-center rounded-full text-xs font-semibold", memberClass(p.id))}>
+                {p.name[0]?.toUpperCase()}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-sm text-text-parchment">{p.name}</span>
+              {p.rec && <span className="text-xs tabular-nums text-text-stone">{when(p.rec.at)}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+
+  return createPortal(
+    <div className="fixed inset-0 z-[95] grid place-items-end p-3 sm:place-items-center" onClick={onClose}>
+      <div className="scrim fade-in absolute inset-0" />
+      <motion.div
+        role="dialog"
+        aria-label="Message info"
+        initial={{ opacity: 0, y: 24 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={SPRING}
+        onClick={(e) => e.stopPropagation()}
+        className="glass glass-thick relative max-h-[80vh] w-full max-w-sm overflow-y-auto rounded-[28px] p-5"
+      >
+        <div className="flex items-center justify-between">
+          <h2 className="font-display text-lg font-semibold text-text-parchment">Message info</h2>
+          <button onClick={onClose} aria-label="Close" className="grid h-8 w-8 place-items-center rounded-full text-text-bone hover:bg-background-tertiary">
+            <X size={16} />
+          </button>
+        </div>
+        <p className="mt-3 line-clamp-3 rounded-2xl bg-accent-primary px-3.5 py-2 text-[15px] text-on-accent">
+          {parseMessage(message.body).text}
+        </p>
+        <p className="mt-1.5 px-1 text-right text-xs tabular-nums text-text-stone">Sent {when(message.ts)}</p>
+        <Section title={isGroup ? "Seen by" : "Seen"} ticks="read" rows={read} empty={isGroup ? "Nobody yet" : "Not yet"} />
+        <Section title={isGroup ? "Delivered to" : "Delivered"} ticks="delivered" rows={delivered} empty={read.length ? "Everyone who received it has seen it" : "Not yet"} />
+        {waiting.length > 0 && <Section title="Waiting" ticks="sent" rows={waiting} empty="" />}
+      </motion.div>
+    </div>,
+    document.body,
+  );
+}
+
+/**
+ * Bubbles only re-render when their own data changes. The Vault view subscribes
+ * to the whole store, so before this every typing ping or presence update
+ * re-rendered (and re-parsed) every message. Callback props are ignored on
+ * purpose: they only close over this message's id and stable store actions.
+ */
+const Bubble = memo(BubbleView, (a: BubbleProps, b: BubbleProps) =>
+  a.id === b.id &&
+  a.text === b.text &&
+  a.self === b.self &&
+  a.authorName === b.authorName &&
+  a.showAuthor === b.showAuthor &&
+  a.ts === b.ts &&
+  a.burnIn === b.burnIn &&
+  a.continued === b.continued &&
+  a.lastInRun === b.lastInRun &&
+  a.reactions === b.reactions &&
+  a.status === b.status &&
+  a.colorKey === b.colorKey &&
+  a.mentionsMe === b.mentionsMe &&
+  a.mentions.join("\u0001") === b.mentions.join("\u0001") &&
+  !!a.onInfo === !!b.onInfo &&
+  a.highlight === b.highlight &&
+  a.flash === b.flash &&
+  a.reply?.id === b.reply?.id &&
+  a.reply?.snippet === b.reply?.snippet &&
+  a.reply?.author === b.reply?.author,
+);
 
 function ToolbarButton({
   label,

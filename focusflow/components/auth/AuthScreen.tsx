@@ -65,7 +65,7 @@ export function AuthScreen() {
           <span className="font-display text-2xl font-semibold text-text-parchment">FocusFlow</span>
         </div>
 
-        <div className="glass pop-in rounded-[28px] p-6">
+        <div className="glass glass-static pop-in rounded-[28px] p-6">
           <h1 className="font-display text-xl font-semibold text-text-parchment">
             {mode === "signup"
               ? "Create your account"

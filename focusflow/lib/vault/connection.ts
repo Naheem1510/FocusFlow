@@ -30,7 +30,12 @@ export interface LiveMessage {
   reactions?: Record<string, number>;
   /** True when delivered from the server mailbox (sent while we were offline). */
   buffered?: boolean;
+  /** Own messages only: per recipient, the furthest receipt they've sent back. */
+  receipts?: Record<string, { status: ReceiptStatus; at: number }>;
 }
+
+/** "delivered" = their device decrypted it; "read" = it was on their screen. */
+export type ReceiptStatus = "delivered" | "read";
 
 /** A real participant we've completed a key exchange with. */
 export interface PeerIdentity {
@@ -58,6 +63,10 @@ export interface ConnectionCallbacks {
   onPresence: (peerCount: number, joined: boolean) => void;
   onTyping: (senderId: string, isTyping: boolean) => void;
   onReaction: (targetMessageId: string, emoji: string) => void;
+  /** A member reports they received / read some of our messages. */
+  onReceipt: (fromUserId: string, status: ReceiptStatus, messageIds: string[], at: number) => void;
+  /** A member told us this room is a group (joiners only learn it this way). */
+  onGroup: (name: string) => void;
   onRoomEvent: (event: "expiring" | "destroyed") => void;
 }
 
@@ -174,15 +183,18 @@ export class VaultConnection {
   /** Group chat: cached identities of all members, so we can reach offline ones. */
   private roster: PeerHint[];
   private isGroup: boolean;
+  private groupName: string;
   /** Other contacts currently online — 0 means send must go via the mailbox. */
   private peerCount = 0;
+  /** Members whose handshake we've had since our (re)connect — proof they're online. */
+  private livePeers = new Set<string>();
 
   constructor(
     roomId: string,
     identity: VaultIdentity,
     displayName: string,
     cb: ConnectionCallbacks,
-    opts: { peerHint?: PeerHint | null; roster?: PeerHint[]; isGroup?: boolean } = {},
+    opts: { peerHint?: PeerHint | null; roster?: PeerHint[]; isGroup?: boolean; groupName?: string } = {},
   ) {
     this.roomId = roomId;
     this.identity = identity;
@@ -193,6 +205,7 @@ export class VaultConnection {
     this.peerHint = opts.peerHint ?? null;
     this.roster = opts.roster ?? [];
     this.isGroup = opts.isGroup ?? false;
+    this.groupName = opts.groupName ?? "";
     this.socket = new SocketClient(roomId, getWorkerWsUrl());
     this.wire();
   }
@@ -322,6 +335,12 @@ export class VaultConnection {
     this.socket.emit("reaction", { senderId: this.userId, targetMessageId, emoji });
   }
 
+  /** Tells the room we received / read these messages (broadcast, like reactions). */
+  sendReceipt(status: ReceiptStatus, messageIds: string[]) {
+    if (messageIds.length === 0) return;
+    this.socket.emit("receipt", { senderId: this.userId, status, messageIds });
+  }
+
   // ─── Wiring ───────────────────────────────────────────────────────────────
 
   private wire() {
@@ -329,7 +348,10 @@ export class VaultConnection {
       this.cb.onState((e.state as SocketState) ?? "disconnected"),
     );
 
-    this.socket.on("connected", () => void this.doKeyExchange());
+    this.socket.on("connected", () => {
+      this.livePeers.clear();
+      void this.doKeyExchange();
+    });
 
     this.socket.on("public_key", (env) => void this.handlePeerPublicKey(env));
 
@@ -358,6 +380,14 @@ export class VaultConnection {
       this.cb.onReaction(env.targetMessageId as string, env.emoji as string);
     });
 
+    this.socket.on("receipt", (env) => {
+      if (env.senderId === this.userId) return;
+      const ids = Array.isArray(env.messageIds) ? (env.messageIds as unknown[]).filter((x): x is string => typeof x === "string") : [];
+      const status = env.status === "read" ? "read" : env.status === "delivered" ? "delivered" : null;
+      if (!status || ids.length === 0) return;
+      this.cb.onReceipt(env.senderId as string, status, ids, (env.relayedAt as number) ?? Date.now());
+    });
+
     this.socket.on("room_expiring", () => this.cb.onRoomEvent("expiring"));
     this.socket.on("room_destroyed", () => this.cb.onRoomEvent("destroyed"));
   }
@@ -371,6 +401,10 @@ export class VaultConnection {
       senderId: this.userId,
       publicKey: this.identity.publicKeyB64,
       displayName: this.displayName,
+      // Group members say so in every handshake: someone joining from an invite
+      // link has no other way to know, and would otherwise encrypt each message
+      // for just one member.
+      ...(this.isGroup ? { room: { kind: "group", name: this.groupName } } : {}),
     });
   }
 
@@ -379,6 +413,12 @@ export class VaultConnection {
     try {
       const senderId = env.senderId as string;
       const theirPubB64 = env.publicKey as string;
+      const room = env.room as { kind?: unknown; name?: unknown } | undefined;
+      if (!this.isGroup && room?.kind === "group") {
+        this.isGroup = true;
+        this.groupName = typeof room.name === "string" ? room.name.slice(0, 80) : "";
+        this.cb.onGroup(this.groupName);
+      }
       const theirPub = await importPublicKey(theirPubB64);
       const shared = await deriveSharedKey(this.localKeyPair.privateKey, theirPub);
       this.peerKeys.set(senderId, shared);
@@ -392,6 +432,13 @@ export class VaultConnection {
       // must use the reliable session key, so reflect presence here.
       if (!this.isGroup && this.peerCount === 0) {
         this.peerCount = 1;
+        this.cb.onPresence(this.peerCount, true);
+      }
+      // Same gap in groups: a member who (re)connects never hears about the
+      // people already there, so count them from their handshakes.
+      this.livePeers.add(senderId);
+      if (this.isGroup && this.livePeers.size > this.peerCount) {
+        this.peerCount = this.livePeers.size;
         this.cb.onPresence(this.peerCount, true);
       }
 

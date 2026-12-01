@@ -39,8 +39,9 @@ export function useWallpaperParallax() {
     let raf = 0;
 
     const step = () => {
-      x += (tx - x) * 0.08;
-      y += (ty - y) * 0.08;
+      // 0.16 per frame: follows the cursor closely (~0.4s to settle) instead of trailing it.
+      x += (tx - x) * 0.16;
+      y += (ty - y) * 0.16;
       write(x.toFixed(4), y.toFixed(4));
       raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.0005 ? requestAnimationFrame(step) : 0;
     };

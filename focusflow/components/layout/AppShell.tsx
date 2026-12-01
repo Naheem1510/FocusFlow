@@ -135,8 +135,8 @@ export function AppShell() {
               motion) and leave the screen blank after a nav click. */}
           <motion.div
             key={activeScreen}
-            initial={{ opacity: 0, y: 10, scale: 0.992 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
             transition={screenTransition}
             className="h-full"
           >

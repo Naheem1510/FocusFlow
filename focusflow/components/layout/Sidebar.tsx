@@ -20,6 +20,7 @@ import { useNotesStore } from "@/store/useNotesStore";
 import { useTasksStore } from "@/store/useTasksStore";
 import { useSettingsStore } from "@/store/useSettingsStore";
 import { cn } from "@/lib/cn";
+import { useDismiss } from "@/hooks/useDismiss";
 import { SPRING } from "@/lib/motion";
 
 const NAV: { id: SurfaceScreen; label: string; icon: typeof LayoutDashboard }[] = [
@@ -38,7 +39,12 @@ const FOOTER_NAV: { id: SurfaceScreen; label: string; icon: typeof Settings }[] 
 ];
 
 /** Shared nav body used by both the desktop sidebar and the mobile drawer. */
-export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+/**
+ * `glide` animates the active pill between rows (shared layoutId). The mobile
+ * drawer turns it off: a layout animation running while the drawer exits kept
+ * AnimatePresence from ever removing it, leaving an invisible layer over the app.
+ */
+export function SidebarContent({ onNavigate, glide = true }: { onNavigate?: () => void; glide?: boolean }) {
   const activeScreen = useAppStore((s) => s.activeScreen);
   const isVaultActive = useAppStore((s) => s.isVaultActive);
   const setScreen = useAppStore((s) => s.setScreen);
@@ -46,6 +52,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   const createTask = useTasksStore((s) => s.createTask);
   const { profileName } = useSettingsStore();
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuRef = useDismiss<HTMLDivElement>(menuOpen, () => setMenuOpen(false));
 
   const go = (id: SurfaceScreen) => {
     setScreen(id);
@@ -80,7 +87,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </div>
 
-      <div className="relative mb-6">
+      <div ref={menuRef} className="relative mb-6">
         <button
           onClick={() => setMenuOpen((o) => !o)}
           aria-expanded={menuOpen}
@@ -94,11 +101,10 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <AnimatePresence>
           {menuOpen && (
             <>
-              <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
               <motion.div
                 initial={{ opacity: 0, y: -6, scale: 0.95 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
-                exit={{ opacity: 0, y: -4, scale: 0.97 }}
+                exit={{ opacity: 0, y: -4, scale: 0.97, transition: { duration: 0.12 } }}
                 transition={SPRING}
                 style={{ transformOrigin: "top center" }}
                 className="glass absolute left-0 right-0 top-full z-20 mt-2 overflow-hidden rounded-[18px] p-1.5"
@@ -120,13 +126,13 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
       <div className="custom-scrollbar -mx-1 flex-1 space-y-0.5 overflow-y-auto px-1">
         {NAV.map(({ id, label, icon: Icon }) => (
-          <NavItem key={id} label={label} icon={Icon} active={!isVaultActive && activeScreen === id} onClick={() => go(id)} />
+          <NavItem key={id} label={label} icon={Icon} glide={glide} active={!isVaultActive && activeScreen === id} onClick={() => go(id)} />
         ))}
       </div>
 
       <div className="mt-auto space-y-0.5 border-t border-border-ash pt-3">
         {FOOTER_NAV.map(({ id, label, icon: Icon }) => (
-          <NavItem key={id} label={label} icon={Icon} active={!isVaultActive && activeScreen === id} onClick={() => go(id)} />
+          <NavItem key={id} label={label} icon={Icon} glide={glide} active={!isVaultActive && activeScreen === id} onClick={() => go(id)} />
         ))}
       </div>
     </>
@@ -138,11 +144,13 @@ function NavItem({
   label,
   icon: Icon,
   active,
+  glide,
   onClick,
 }: {
   label: string;
   icon: typeof LayoutDashboard;
   active: boolean;
+  glide: boolean;
   onClick: () => void;
 }) {
   return (
@@ -154,13 +162,16 @@ function NavItem({
         active ? "text-text-parchment" : "text-text-bone hover:bg-background-tertiary hover:text-text-parchment",
       )}
     >
-      {active && (
-        <motion.span
-          layoutId="nav-active"
-          transition={SPRING}
-          className="absolute inset-0 rounded-[16px] bg-accent-soft"
-        />
-      )}
+      {active &&
+        (glide ? (
+          <motion.span
+            layoutId="nav-active"
+            transition={SPRING}
+            className="absolute inset-0 rounded-[16px] bg-accent-soft"
+          />
+        ) : (
+          <span className="absolute inset-0 rounded-[16px] bg-accent-soft" />
+        ))}
       <Icon size={18} strokeWidth={1.75} className={cn("relative", active ? "text-accent-primary" : "text-text-stone")} />
       <span className={cn("relative", active && "font-medium")}>{label}</span>
     </button>
@@ -169,7 +180,7 @@ function NavItem({
 
 export function Sidebar() {
   return (
-    <nav className="glass fixed bottom-3 left-3 top-3 z-40 hidden w-[248px] flex-col rounded-[28px] px-3 py-4 md:flex">
+    <nav className="glass glass-static fixed bottom-3 left-3 top-3 z-40 hidden w-[248px] flex-col rounded-[28px] px-3 py-4 md:flex">
       <SidebarContent />
     </nav>
   );

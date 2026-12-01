@@ -280,7 +280,7 @@ function Segmented({
               <motion.span
                 layoutId="appearance-thumb"
                 transition={SPRING}
-                className="glass absolute inset-0 rounded-full"
+                className="glass glass-static absolute inset-0 rounded-full"
               />
             )}
             <Icon size={15} className="relative" />

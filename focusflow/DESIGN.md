@@ -226,9 +226,10 @@ Sheets use 24px internal padding. List rows inside sheets are separated by hairl
 
 Depth is material, not shadow-first. The wallpaper is the floor; sheets sit just above it; glass chrome floats above everything; scrims dim the world behind dialogs and drawers. Each material carries its own layered shadow: a tight 1–2px contact shadow plus a wide, soft, tinted ambient one, and an inset top highlight that reads as a specular edge.
 
+- **Glass static** (`.glass-static`): glass that only ever floats over the wallpaper (sidebar, Vault panels and header, auth and PIN cards, search field, toggle thumbs) drops the live backdrop blur, since there is nothing sharp behind it to blur.
 - **Glass** (chrome only): fill at 46% (dark) or 52% (light), a top-down white sheen gradient to 42%, `backdrop-filter: blur(28px) saturate(180%)`, a 1px white edge at 13% (dark) or 62% (light).
 - **Glass Thick**: glass at 90% fill, for bottom sheets and pickers over busy content.
-- **Sheet** (content): fill at 56% (dark) or 60% (light), `backdrop-filter: blur(22px) saturate(160%)`, 1px hairline border, 22px corners.
+- **Sheet** (content): fill at 56% (dark) or 60% (light), `no backdrop blur (sheets sit on the already-soft wallpaper)`, 1px hairline border, 22px corners.
 - **Scrim**: the shadow tint at 38% (dark) or 18% (light).
 
 ### Shadow Vocabulary
@@ -283,7 +284,7 @@ iOS-style: a 290px glass card with 22px corners over a scrim, entering from scal
 A glass pill, bottom-centre, with the message, an accent "Undo" text button and a small close icon button.
 
 ### Wallpaper (signature)
-Four blurred (90px) circular colour fields drifting on 40–60s alternate loops, plus an SVG fractal-noise grain at 5–7% in overlay blend so the gradients read as light. Colours crossfade over 900ms when the theme or Vault changes. Each field also sits at its own depth (28 / 52 / 76 / 40px) and eases against the pointer, or the device tilt on phones, via `useWallpaperParallax`: the `--wp-mx/--wp-my` vars are written on the `.wallpaper` layers only, and the loop stops once settled. Settings → Appearance → "Wallpaper follows your movement" turns it off. Drift and parallax both stop under reduced motion.
+Four soft radial-gradient colour fields (no filter blur), static at rest, plus a faint SVG fractal-noise grain in plain alpha so the gradients read as light. Nothing animates while the screen is still: an endless drift loop used to force every frame to be redrawn, and was removed for performance. Colours crossfade over 900ms when the theme or Vault changes. Each field also sits at its own depth (28 / 52 / 76 / 40px) and eases against the pointer, or the device tilt on phones, via `useWallpaperParallax`: the `--wp-mx/--wp-my` vars are written on the `.wallpaper` layers only, and the loop stops once settled. Settings → Appearance → "Wallpaper follows your movement" turns it off. Drift and parallax both stop under reduced motion.
 
 ## Do's and Don'ts
 

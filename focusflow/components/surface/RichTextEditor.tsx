@@ -24,6 +24,7 @@ import {
   Palette,
 } from "lucide-react";
 import type { NoteFont, NoteSize } from "@/store/useNotesStore";
+import { useDismiss } from "@/hooks/useDismiss";
 import { cn } from "@/lib/cn";
 
 const FONT_CLASS: Record<NoteFont, string> = {
@@ -166,11 +167,23 @@ export function RichTextEditor({
   };
 
   // Load content only when the note changes — never on each keystroke, or the
-  // caret would jump to the start.
+  // caret would jump to the start. A typing save still pending belongs to the
+  // previous note (it carries that note's onChange), so flush it first.
   useEffect(() => {
+    flush();
     if (ref.current && ref.current.innerHTML !== html) ref.current.innerHTML = html || "";
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [noteId]);
+
+  // Never lose the last keystrokes: flush on tab close/refresh and on unmount.
+  useEffect(() => {
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // On every selection change: (1) reveal table controls when inside a cell, and
   // (2) refresh the [[ link autocomplete. Routed through a ref so the listener,
@@ -188,7 +201,31 @@ export function RichTextEditor({
     return () => document.removeEventListener("selectionchange", onSel);
   }, []);
 
-  const save = () => onChange(ref.current?.innerHTML ?? "");
+  // Typing saves after a 300ms pause instead of on every keystroke: each save
+  // re-serialises every note to localStorage, re-renders the Notes screen and
+  // queues a sync push. The pending save captures its own note's onChange + HTML,
+  // so it can never land in a different note.
+  const pending = useRef<{ fn: (html: string) => void; html: string } | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flush = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    const p = pending.current;
+    pending.current = null;
+    if (p) p.fn(p.html);
+  };
+  const saveSoon = () => {
+    pending.current = { fn: onChange, html: ref.current?.innerHTML ?? "" };
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 300);
+  };
+  /** Immediate save (formatting commands, tables, links) — supersedes a pending one. */
+  const save = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = null;
+    pending.current = null;
+    onChange(ref.current?.innerHTML ?? "");
+  };
 
   /** The table cell the caret is currently in, if any (within this editor). */
   const currentCell = (): HTMLTableCellElement | null => {
@@ -364,9 +401,10 @@ export function RichTextEditor({
         contentEditable
         suppressContentEditableWarning
         onInput={() => {
-          save();
+          saveSoon();
           refreshLinkMenu();
         }}
+        onBlur={flush}
         onKeyDown={onKeyDown}
         onClick={onClick}
         data-placeholder="Start writing…  ·  type [[ to link a note"
@@ -529,14 +567,14 @@ function Divider() {
 
 function ColorMenu({ hold, onPick }: { hold: (e: React.MouseEvent) => void; onPick: (c: string) => void }) {
   const [open, setOpen] = useState(false);
+  const ref = useDismiss<HTMLDivElement>(open, () => setOpen(false));
   return (
-    <div className="relative">
+    <div ref={ref} className="relative">
       <Btn onMouseDown={hold} onClick={() => setOpen((o) => !o)} title="Text color">
         <Palette size={15} />
       </Btn>
       {open && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div className="absolute left-0 top-full z-20 mt-1 flex gap-1.5 glass rounded-2xl p-2">
             {TEXT_COLORS.map((c, i) => (
               <button
@@ -560,8 +598,9 @@ function ColorMenu({ hold, onPick }: { hold: (e: React.MouseEvent) => void; onPi
 
 function FontMenu({ font, onFontChange }: { font: NoteFont; onFontChange: (f: NoteFont) => void }) {
   const [open, setOpen] = useState(false);
+  const ref = useDismiss<HTMLDivElement>(open, () => setOpen(false));
   return (
-    <div className="relative">
+    <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
         className="flex h-8 items-center gap-1.5 rounded px-2 text-text-bone transition-colors hover:bg-background-tertiary hover:text-text-parchment"
@@ -573,7 +612,6 @@ function FontMenu({ font, onFontChange }: { font: NoteFont; onFontChange: (f: No
       </button>
       {open && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div className="absolute right-0 top-full z-20 mt-1 w-40 glass rounded-2xl p-1">
             {(["sans", "serif", "mono"] as NoteFont[]).map((f) => (
               <button
@@ -601,8 +639,9 @@ function FontMenu({ font, onFontChange }: { font: NoteFont; onFontChange: (f: No
 
 function SizeMenu({ size, onSizeChange }: { size: NoteSize; onSizeChange: (s: NoteSize) => void }) {
   const [open, setOpen] = useState(false);
+  const ref = useDismiss<HTMLDivElement>(open, () => setOpen(false));
   return (
-    <div className="relative">
+    <div ref={ref} className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
         className="flex h-8 items-center gap-1 rounded px-2 text-xs text-text-bone transition-colors hover:bg-background-tertiary hover:text-text-parchment"
@@ -613,7 +652,6 @@ function SizeMenu({ size, onSizeChange }: { size: NoteSize; onSizeChange: (s: No
       </button>
       {open && (
         <>
-          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div className="absolute right-0 top-full z-20 mt-1 w-32 glass rounded-2xl p-1">
             {(["sm", "md", "lg", "xl"] as NoteSize[]).map((s) => (
               <button

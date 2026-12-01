@@ -61,7 +61,7 @@ function ViewToggle({
           className={cn(
             "flex items-center gap-1.5 rounded-full px-3 py-1 text-xs transition-colors",
             value === key
-              ? "glass font-medium text-text-parchment"
+              ? "glass glass-static font-medium text-text-parchment"
               : "text-text-bone hover:text-text-parchment",
           )}
         >
